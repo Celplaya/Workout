@@ -1,8 +1,8 @@
 import { ClientResponseError } from 'pocketbase';
 import * as idb from './idb';
 import { pb } from './pb';
-import { applyActivities, applyProgram, loadLocal, seedDefaults, setChangeListener, setCollection, store, touchedSince } from './data.svelte';
-import { COLLECTIONS, OPTIONAL, type CollectionName, type OutboxOp } from './types';
+import { applyActivities, applyProgram, loadLocal, seedDefaults, setChangeListener, setCollection, store, touchedSince, untouch } from './data.svelte';
+import { COLLECTIONS, OPTIONAL, SERVER_FIELDS, type CollectionName, type OutboxOp } from './types';
 
 // Local-first sync: push the outbox (in order), then pull everything and overlay
 // records that still have local changes. Network failures just leave the outbox
@@ -61,7 +61,10 @@ export async function runSync(opts: { pull?: boolean } = {}): Promise<void> {
       return;
     }
     await push();
-    if (opts.pull || Date.now() - lastPull > PULL_EVERY) await pull();
+    if (opts.pull || pullSoon || Date.now() - lastPull > PULL_EVERY) {
+      pullSoon = false;
+      await pull();
+    }
     sync.online = true;
     sync.lastSync = Date.now();
   } catch (e) {
@@ -97,7 +100,11 @@ async function send(op: OutboxOp): Promise<void> {
   // Ids are generated on the device, so this is an upsert: update records the
   // server already has, create the rest (falling back if our guess was wrong,
   // e.g. when an earlier create succeeded but its response got lost).
-  const { id: _id, ...rest } = op.data!;
+  // Velden die de server berekent (XP, reeks) nooit overschrijven met een
+  // lokale, mogelijk verouderde waarde.
+  const data = { ...op.data! };
+  for (const f of SERVER_FIELDS[op.collection] ?? []) delete data[f];
+  const { id: _id, ...rest } = data;
   if (serverIds.has(op.id)) {
     try {
       await col.update(op.id, rest);
@@ -107,7 +114,7 @@ async function send(op: OutboxOp): Promise<void> {
     }
   }
   try {
-    await col.create(op.data!);
+    await col.create(data);
   } catch (e) {
     const dup = e instanceof ClientResponseError && e.status === 400 && e.response?.data?.id?.code === 'validation_not_unique';
     if (!dup) throw e;
@@ -116,10 +123,15 @@ async function send(op: OutboxOp): Promise<void> {
   serverIds.add(op.id);
 }
 
+/** Na het versturen van doelen meteen de serverversie (XP, reeks) ophalen. */
+const PULL_AFTER: CollectionName[] = ['items', 'categories'];
+let pullSoon = false;
+
 async function push(): Promise<void> {
   for (;;) {
     const [op] = await idb.outbox();
     if (!op) return;
+    if (PULL_AFTER.includes(op.collection)) pullSoon = true;
     try {
       await send(op);
     } catch (e) {
@@ -136,6 +148,8 @@ async function push(): Promise<void> {
     }
     await idb.dequeue(op);
     sync.pending = Math.max(0, sync.pending - 1);
+    // Doelen: de server heeft XP/reeks berekend; laat de volgende pull die overnemen.
+    if (PULL_AFTER.includes(op.collection) && !(await idb.outbox()).some((o) => o.id === op.id)) untouch(op.id);
   }
 }
 

@@ -3,8 +3,9 @@
   import SyncDot from '../components/SyncDot.svelte';
   import { markStale } from '../components/Embed.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
-  import { store } from '../lib/data.svelte';
-  import { addRestDays, journeyFocus, journeyToday, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
+  import { save, store } from '../lib/data.svelte';
+  import { effectiveStreak, isDoneToday, isTrophyUnlocked, toggledLocally, totalXp as sumXp } from '../lib/goals';
+  import { addRestDays, journeyFocus, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -13,18 +14,32 @@
   const now = $derived(new Date(minute * 60000));
   const date = $derived(isoDate(now));
 
-  // ---- journey & Wortschatz (direct van de server) ----
-  let journey = $state<JourneyToday | null>(null);
+  // ---- doelen (offline-opslag, zie lib/goals.ts) ----
   let journeyError = $state('');
+  const goalItems = $derived(store.items.filter((i) => i.type === 'dagelijks'));
+  const goals = $derived(
+    goalItems.map((i) => ({ id: i.id, text: i.text, doneToday: isDoneToday(i, now), streak: effectiveStreak(i, now) })),
+  );
+  const trophies = $derived(
+    store.items
+      .filter((t) => t.type === 'trofee' && !isTrophyUnlocked(t, store.items))
+      .map((t) => {
+        const steps = store.items.filter((i) => i.linked_trophy === t.id).sort((a, b) => (a.step_order || 0) - (b.step_order || 0));
+        return { id: t.id, text: t.text, done: steps.filter((x) => x.completed).length, total: steps.length, next: steps.find((x) => !x.completed)?.text ?? '' };
+      }),
+  );
+  const openEndGoals = $derived(store.items.filter((i) => i.type === 'einddoel' && !i.completed && !i.linked_trophy).map((i) => i.text));
+
+  // ---- Wortschatz (direct van de server) ----
   let words = $state<WordsToday | null>(null);
   let wordsLoaded = $state(false);
-  const busy = new Set<string>();
 
   // ---- groot doel en dagvraag ----
   let focus = $state<Focus | null>(null);
   let focusDraft = $state('');
   let savingFocus = $state(false);
   let editingFocus = $state(false);
+  const xpTotal = $derived(sumXp(store.items, focus?.legacyXp ?? 0));
 
   async function answerFocus() {
     const text = focusDraft.trim();
@@ -90,21 +105,10 @@
       /* offline */
     }
     try {
-      journey = await journeyToday();
-      journeyError = '';
-    } catch {
-      journeyError = journey ? '' : 'Doelen niet bereikbaar (offline?).';
-    }
-    try {
       words = await wordsToday();
       // Minimum gehaald: meteen "Duits oefenen" afvinken (het Garmin-script doet
       // dit ook, maar maar één keer per uur).
-      const g = journey?.goals.find((x) => x.text === LANGUAGE_GOAL);
-      if (words && words.german >= WORDS_MIN && g && !g.doneToday) {
-        await tickGoalByName(LANGUAGE_GOAL);
-        markStale('journey');
-        journey = await journeyToday();
-      }
+      if (words && words.german >= WORDS_MIN && (await tickGoalByName(LANGUAGE_GOAL)) === 'ticked') markStale('journey');
     } catch {
       /* offline: laat de vorige stand staan */
     }
@@ -119,25 +123,11 @@
   });
 
   async function toggle(id: string) {
-    if (!journey || busy.has(id)) return;
-    const g = journey.goals.find((x) => x.id === id);
-    if (!g) return;
-    busy.add(id);
-    const done = !g.doneToday;
-    g.doneToday = done;
-    try {
-      await setGoalDone(id, done);
-      markStale('journey');
-      journey = await journeyToday();
-    } catch {
-      g.doneToday = !done;
-      journeyError = 'Afvinken lukte niet (offline?).';
-    } finally {
-      busy.delete(id);
-    }
+    const item = store.items.find((i) => i.id === id);
+    if (!item) return;
+    await save('items', toggledLocally(item, !isDoneToday(item)));
+    markStale('journey');
   }
-
-  const goals = $derived(journey?.goals ?? []);
   const goalsDone = $derived(goals.filter((g) => g.doneToday).length);
 
   // ---- les ----
@@ -239,9 +229,9 @@
         </div>
       {/if}
 
-      {#if journey?.trophies.length}
+      {#if trophies.length}
         <div class="trophies">
-          {#each journey.trophies as t (t.id)}
+          {#each trophies as t (t.id)}
             <div class="trophy">
               <div class="spread">
                 <span class="t-name">🏆 {t.text}</span>
@@ -254,8 +244,8 @@
             </div>
           {/each}
         </div>
-      {:else if journey?.openEndGoals.length}
-        <div class="small muted">Open einddoelen: {journey.openEndGoals.slice(0, 3).join(' · ')}</div>
+      {:else if openEndGoals.length}
+        <div class="small muted">Open einddoelen: {openEndGoals.slice(0, 3).join(' · ')}</div>
       {/if}
     </section>
   {/if}
@@ -263,12 +253,10 @@
   <section class="card stack">
     <div class="spread">
       <span class="eyebrow">Doelen</span>
-      {#if journey}
-        <span class="small muted num">{weekPct != null ? `Week ${weekPct}% · ` : ''}{journey.totalXp} XP</span>
-      {/if}
+      <span class="small muted num">{weekPct != null ? `Week ${weekPct}% · ` : ''}{xpTotal} XP</span>
     </div>
     {#if journeyError}<p class="small down">{journeyError}</p>{/if}
-    {#if journey && !goals.length}
+    {#if !goals.length}
       <p class="small muted">Nog geen dagelijkse doelen. Maak ze aan in Journey.</p>
     {/if}
     {#each goals as g (g.id)}

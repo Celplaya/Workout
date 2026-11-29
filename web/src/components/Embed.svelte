@@ -42,7 +42,7 @@
 
 {#each Object.entries(APPS) as [name, app] (name)}
   {#if visited[name as EmbedName]}
-    <div class="embed" class:on={show === name} style:background={app.bg}>
+    <div class="embed" class:on={show === name} style:background={app.bg} style:--embed-top={name === 'journey' ? '56px' : '0px'}>
       <iframe bind:this={frames[name as EmbedName]} src={app.src} title={app.title}></iframe>
     </div>
   {/if}
@@ -55,7 +55,8 @@
     right: 0;
     top: 0;
     bottom: calc(var(--tab-h) + var(--safe-bottom));
-    padding-top: var(--safe-top);
+    /* Ruimte voor de Journey-subtabs bovenaan (Dagboek). */
+    padding-top: calc(var(--safe-top) + var(--embed-top, 0px));
     display: none;
     z-index: 5;
   }

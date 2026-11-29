@@ -7,80 +7,12 @@
 // journey, Wortschatz en de server-hooks (pb_hooks/time_lib.js).
 
 import { addDays, isoDate } from './dates';
+import { save, store } from './data.svelte';
+import { isDoneToday, toggledLocally } from './goals';
 import { pb, userId } from './pb';
-
-export interface Goal {
-  id: string;
-  text: string;
-  category: string;
-  doneToday: boolean;
-  streak: number;
-}
 
 export const localToday = () => isoDate(new Date());
 const localYesterday = () => isoDate(addDays(new Date(), -1));
-
-interface ItemRec {
-  id: string;
-  text: string;
-  type: string;
-  category: string;
-  completed: boolean;
-  last_completed_date: string;
-  streak_count: number;
-  total_xp_earned: number;
-  linked_trophy: string;
-  step_order: number;
-}
-
-/** Een grote trofee met de treden (einddoelen) die ernaartoe leiden. */
-export interface Trophy {
-  id: string;
-  text: string;
-  done: number;
-  total: number;
-  /** Eerstvolgende trede die nog open staat. */
-  next: string;
-}
-
-export interface JourneyToday {
-  goals: Goal[];
-  totalXp: number;
-  trophies: Trophy[];
-  /** Open einddoelen zonder trofee (als er geen trofeeën zijn). */
-  openEndGoals: string[];
-}
-
-export async function journeyToday(): Promise<JourneyToday> {
-  const items = await pb.collection('items').getFullList<ItemRec>({
-    filter: pb.filter('owner = {:u}', { u: userId() }),
-    sort: 'created',
-  });
-  const today = localToday();
-  const yesterday = localYesterday();
-  const goals = items
-    .filter((i) => i.type === 'dagelijks')
-    .map((i) => {
-      const doneToday = i.completed && i.last_completed_date === today;
-      // Zelfde regel als journey: een reeks leeft zolang gisteren of vandaag gedaan.
-      const alive = i.last_completed_date === today || i.last_completed_date === yesterday;
-      return { id: i.id, text: i.text, category: i.category, doneToday, streak: alive ? i.streak_count || 0 : 0 };
-    });
-  const trophies = items
-    .filter((i) => i.type === 'trofee' && !i.completed)
-    .map((t) => {
-      const steps = items.filter((i) => i.linked_trophy === t.id).sort((a, b) => (a.step_order || 0) - (b.step_order || 0));
-      return {
-        id: t.id,
-        text: t.text,
-        done: steps.filter((s) => s.completed).length,
-        total: steps.length,
-        next: steps.find((s) => !s.completed)?.text ?? '',
-      };
-    });
-  const openEndGoals = items.filter((i) => i.type === 'einddoel' && !i.completed && !i.linked_trophy).map((i) => i.text);
-  return { goals, totalXp: items.reduce((s, i) => s + (i.total_xp_earned || 0), 0), trophies, openEndGoals };
-}
 
 // ---- gemiste doelen (strengere journey, zie pb_hooks/strict_lib.js) ----
 
@@ -159,6 +91,8 @@ export interface DailyFocus {
 export interface Focus {
   northStar: string;
   today: DailyFocus | null;
+  /** XP van de oude "doelen van vandaag" in journey (telt mee voor je level). */
+  legacyXp: number;
 }
 
 async function journeyState() {
@@ -176,6 +110,7 @@ export async function journeyFocus(localDate: string): Promise<Focus | null> {
   return {
     northStar: String(data.northStar ?? ''),
     today: f && f.date === localDate && String(f.text ?? '').trim() ? f : null,
+    legacyXp: Number(data.dailyGoalXp ?? 0) || 0,
   };
 }
 
@@ -214,23 +149,15 @@ export async function testReminder(week = false): Promise<{ open?: string[]; wee
   return pb.send('/api/journey/reminder-test', { method: 'POST', body: { week } });
 }
 
-/** Af- of aanvinken; xp.pb.js op de server rekent XP en reeks. */
-export async function setGoalDone(id: string, done: boolean): Promise<void> {
-  await pb.collection('items').update(id, { completed: done });
-}
-
 /**
- * Vink een dagelijks doel op naam af (zoals het Garmin-script doet).
- * Geeft terug of het doel bestaat.
+ * Vink een dagelijks doel op naam af (via de offline-opslag; de server rekent
+ * XP en reeks). Geeft terug of het doel bestaat.
  */
 export async function tickGoalByName(name: string): Promise<'ticked' | 'already' | 'missing'> {
-  const list = await pb.collection('items').getList<ItemRec>(1, 1, {
-    filter: pb.filter('owner = {:u} && type = "dagelijks" && text = {:t}', { u: userId(), t: name }),
-  });
-  const item = list.items[0];
+  const item = store.items.find((i) => i.type === 'dagelijks' && i.text === name);
   if (!item) return 'missing';
-  if (item.completed && item.last_completed_date === localToday()) return 'already';
-  await pb.collection('items').update(item.id, { completed: true });
+  if (isDoneToday(item)) return 'already';
+  await save('items', toggledLocally(item, true));
   return 'ticked';
 }
 

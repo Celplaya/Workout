@@ -11,6 +11,8 @@ import {
   type Daily,
   type LearnLog,
   type QuranProgress,
+  type Category,
+  type Item,
   type CollectionName,
   type Collections,
   type Day,
@@ -40,6 +42,8 @@ class Store {
   daily = $state.raw<Daily[]>([]);
   learn_log = $state.raw<LearnLog[]>([]);
   quran_progress = $state.raw<QuranProgress[]>([]);
+  categories = $state.raw<Category[]>([]);
+  items = $state.raw<Item[]>([]);
   loaded = $state(false);
 
   exerciseById = $derived(new Map(this.exercises.map((e) => [e.id, e])));
@@ -94,6 +98,11 @@ export const store = new Store();
 const touched = new Map<string, number>();
 export function touchedSince(since: number): Set<string> {
   return new Set([...touched].filter(([, t]) => t >= since).map(([id]) => id));
+}
+
+/** Na een geslaagde push: de serverversie mag de lokale weer overschrijven. */
+export function untouch(id: string) {
+  touched.delete(id);
 }
 
 let onChange: () => void = () => {};

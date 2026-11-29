@@ -163,6 +163,47 @@ export interface QuranProgress extends Base {
   updated_at: number;
 }
 
+// ---- journey-doelen (velden zoals journey's eigen migraties ze hebben) ----
+
+export type ItemType = 'dagelijks' | 'einddoel' | 'trofee';
+export type Difficulty = 'makkelijk' | 'gemiddeld' | 'moeilijk';
+
+export interface Category {
+  id: string;
+  owner: string;
+  name: string;
+  icon: string;
+}
+
+export interface Item {
+  id: string;
+  owner: string;
+  category: string;
+  text: string;
+  type: ItemType;
+  difficulty: Difficulty;
+  /** Door de server berekend (xp.pb.js). */
+  xp_value: number;
+  completed: boolean;
+  completed_at: string;
+  total_xp_earned: number;
+  /** Lokale datum van de laatste keer afgevinkt (dagelijks). */
+  last_completed_date: string;
+  repeatable: boolean;
+  completion_count: number;
+  streak_count: number;
+  /** Trofee waar deze trede naartoe leidt ('' = los). */
+  linked_trophy: string;
+  step_order: number;
+  /** Rijlabel voor een trofee met meerdere backbones naast elkaar. */
+  track_label: string;
+}
+
+/** Velden die alleen de server zet: nooit vanuit de app meesturen. */
+export const SERVER_FIELDS: Partial<Record<CollectionName, string[]>> = {
+  items: ['xp_value', 'total_xp_earned', 'streak_count', 'last_completed_date', 'completed_at'],
+};
+
 export interface Collections {
   exercises: Exercise;
   days: Day;
@@ -176,6 +217,8 @@ export interface Collections {
   daily: Daily;
   learn_log: LearnLog;
   quran_progress: QuranProgress;
+  categories: Category;
+  items: Item;
 }
 
 export type CollectionName = keyof Collections;
@@ -193,6 +236,8 @@ export const COLLECTIONS: CollectionName[] = [
   'daily',
   'learn_log',
   'quran_progress',
+  'categories',
+  'items',
 ];
 
 /** Collections the server may not have yet (migration pending): pulling them may 404. */
