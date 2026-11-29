@@ -1,5 +1,6 @@
 <script lang="ts">
   import { markStale } from '../components/Embed.svelte';
+  import QuranReader from '../components/QuranReader.svelte';
   import { addDays, isoDate, longDate, parseDate } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import { tickGoalByName } from '../lib/hub';
@@ -28,6 +29,7 @@
   const yesterday = $derived(isoDate(addDays(now, -1)));
 
   let lang = $state<LearnLang>(getLang());
+  let tab = $state<'today' | 'quran'>(location.hash.includes('quran') ? 'quran' : 'today');
   function pickLang(l: LearnLang) {
     lang = l;
     setLang(l);
@@ -113,13 +115,20 @@
   </div>
   <h1>Leren</h1>
 
+  <div class="segmented tabs">
+    <button class:on={tab === 'today'} onclick={() => (tab = 'today')}>Les van vandaag</button>
+    <button class:on={tab === 'quran'} onclick={() => (tab = 'quran')}>Koran lezen</button>
+  </div>
+
   <div class="segmented">
     <button class:on={lang === 'nl'} onclick={() => pickLang('nl')}>Nederlands</button>
     <button class:on={lang === 'tr'} onclick={() => pickLang('tr')}>Türkçe</button>
     <button class:on={lang === 'both'} onclick={() => pickLang('both')}>Beide</button>
   </div>
 
-  {#if loadError}
+  {#if tab === 'quran'}
+    <QuranReader {lang} />
+  {:else if loadError}
     <div class="card empty">De lessen konden niet laden. Probeer het opnieuw met verbinding.</div>
   {:else if !lesson || !data}
     <div class="card empty">…</div>
@@ -149,6 +158,9 @@
 
     <section class="card stack">
       <span class="eyebrow">Vers van de dag · {verseRef(lesson.verse)}</span>
+      {#if lesson.verse.basmala}
+        <p class="arabic basmala" dir="rtl" lang="ar">{data.verses.find((v) => v.id === '1:1-7')?.ar[0]}</p>
+      {/if}
       <p class="arabic" dir="rtl" lang="ar">
         {#each lesson.verse.ar as a, i (i)}{a} <span class="ayah">﴿{lesson.verse.from + i}﴾</span> {/each}
       </p>
@@ -199,6 +211,15 @@
     font-size: 26px;
     line-height: 1.9;
     font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif;
+  }
+  .basmala {
+    text-align: center;
+    color: var(--muted);
+    font-size: 22px;
+    margin: 0;
+  }
+  .tabs button {
+    font-size: 15px;
   }
   .ayah {
     font-size: 18px;

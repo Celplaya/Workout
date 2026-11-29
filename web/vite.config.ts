@@ -28,6 +28,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+        // De hele Koran (±3,5 MB) niet vooraf binnenhalen; een soera wordt bewaard zodra je hem opent.
+        globIgnores: ['quran/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/quran/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'quran', expiration: { maxEntries: 130 } },
+          },
+        ],
         // Ruimte voor de ingebedde apps (journey, Wortschatz) en de lesdata.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Wortschatz laadt zijn bestanden met ?v=<commit> (tegen de iOS-cache).

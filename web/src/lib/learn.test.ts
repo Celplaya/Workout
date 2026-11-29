@@ -73,3 +73,19 @@ describe('reeks', () => {
     expect(learnStreak(new Set(['2026-11-29']), '2026-12-02', prev)).toBe(0);
   });
 });
+
+describe('Koran lezen', () => {
+  const index = { surahs: [{ n: 1, count: 7 }, { n: 2, count: 286 }, ...Array.from({ length: 112 }, (_, i) => ({ n: i + 3, count: 5 }))] } as never;
+  it('telt de verzen vóór de leeswijzer', async () => {
+    const { versesBefore } = await import('./learn');
+    expect(versesBefore(index, 1, 1)).toBe(0);
+    expect(versesBefore(index, 2, 1)).toBe(7);
+    expect(versesBefore(index, 2, 11)).toBe(17);
+  });
+  it('schuift door naar de volgende soera en begint na 114 opnieuw', async () => {
+    const { advance } = await import('./learn');
+    expect(advance(index, 2, 1, 5)).toEqual({ surah: 2, ayah: 6, done: false });
+    expect(advance(index, 1, 6, 5)).toEqual({ surah: 2, ayah: 1, done: false });
+    expect(advance(index, 114, 1, 5)).toEqual({ surah: 1, ayah: 1, done: true });
+  });
+});

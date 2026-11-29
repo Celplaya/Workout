@@ -6,6 +6,9 @@ Eén app voor de iPhone (PWA) met alles op één plek: **Vandaag**, **Journey**,
 - **Journey:** de journey-app (`apps/journey`, React), ongewijzigd ingebed.
 - **Leren:** elke dag een Koranvers (Arabisch, Nederlands van Fred Leemhuis, Turks van Diyanet İşleri) en een hadith (Turks en Engels; een Nederlandse vertaling staat niet in de bron). De volgende dag krijg je een invulvraag over het vers van gisteren. Taal kies je bovenaan: Nederlands, Türkçe of beide. "Gelezen" vinkt het journey-doel **Dagelijkse les** af (naam aan te passen in Instellingen). De teksten komen ongewijzigd uit de bronnen; `scripts/build-learn-data.py` bouwt `web/public/learn/*.json`.
 - **Woorden:** Wortschatz (`apps/wortschatz`, plain JS), ongewijzigd ingebed. Haal je het minimum (10 Duitse kaarten), dan vinkt Vandaag meteen **Duits oefenen** af.
+- **Streng:** elk uur controleert `pb_hooks/strict.pb.js` de vorige (UTC-)dag. Een dagelijks doel dat je liet liggen kost de XP die het oplevert (nooit onder 0 per doel) en je reeks; Vandaag toont "Gisteren gemist". Telt vanaf 30 nov 2026.
+- **Avondherinnering:** `pb_hooks/reminder.pb.js` stuurt op de gekozen tijd één ntfy-melding met wat er nog open staat (Instellingen → Avondherinnering).
+- **Koran lezen** (tab Leren): de hele Koran in volgorde, 5 verzen per keer, met een leeswijzer die meesynct. Een dagelijks journey-doel "Koran lezen" wordt afgevinkt.
 - **Training:** de trainingslog hieronder, met bovenaan Vandaag · Skills · Voortgang · Schema. Instellingen zit onder het tandwiel op Vandaag.
 
 journey en Wortschatz draaien in een iframe op dezelfde origin, dus ze delen de login. Hun data staat nu in `journey_state`, `words_state`, `categories` en `items` op deze server; `pb_hooks/xp.pb.js` rekent zoals voorheen de XP uit.

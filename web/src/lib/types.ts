@@ -156,6 +156,13 @@ export interface LearnLog extends Base {
   quiz_ok: boolean;
 }
 
+/** Leeswijzer voor "Koran lezen": het eerstvolgende vers. */
+export interface QuranProgress extends Base {
+  surah: number;
+  ayah: number;
+  updated_at: number;
+}
+
 export interface Collections {
   exercises: Exercise;
   days: Day;
@@ -168,6 +175,7 @@ export interface Collections {
   activities: Activity;
   daily: Daily;
   learn_log: LearnLog;
+  quran_progress: QuranProgress;
 }
 
 export type CollectionName = keyof Collections;
@@ -184,10 +192,11 @@ export const COLLECTIONS: CollectionName[] = [
   'activities',
   'daily',
   'learn_log',
+  'quran_progress',
 ];
 
 /** Collections the server may not have yet (migration pending): pulling them may 404. */
-export const OPTIONAL: CollectionName[] = ['activities', 'daily', 'learn_log'];
+export const OPTIONAL: CollectionName[] = ['activities', 'daily', 'learn_log', 'quran_progress'];
 
 export interface OutboxOp {
   seq?: number;

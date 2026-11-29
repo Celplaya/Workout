@@ -17,8 +17,8 @@
   let { show }: { show: EmbedName | null } = $props();
 
   const APPS: Record<EmbedName, { src: string; title: string; bg: string }> = {
-    journey: { src: '/journey/', title: 'journey', bg: '#f5efe6' },
-    words: { src: '/words/', title: 'Wortschatz', bg: '#f5ecd0' },
+    journey: { src: '/journey/', title: 'journey', bg: '#0e0f11' },
+    words: { src: '/words/', title: 'Wortschatz', bg: '#0e0f11' },
   };
 
   const visited = $state<Record<EmbedName, boolean>>({ journey: false, words: false });

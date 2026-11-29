@@ -10,6 +10,7 @@ import {
   type Activity,
   type Daily,
   type LearnLog,
+  type QuranProgress,
   type CollectionName,
   type Collections,
   type Day,
@@ -38,6 +39,7 @@ class Store {
   activities = $state.raw<Activity[]>([]);
   daily = $state.raw<Daily[]>([]);
   learn_log = $state.raw<LearnLog[]>([]);
+  quran_progress = $state.raw<QuranProgress[]>([]);
   loaded = $state(false);
 
   exerciseById = $derived(new Map(this.exercises.map((e) => [e.id, e])));

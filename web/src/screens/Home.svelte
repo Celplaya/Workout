@@ -4,7 +4,7 @@
   import { markStale } from '../components/Embed.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { store } from '../lib/data.svelte';
-  import { journeyFocus, journeyToday, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
+  import { journeyFocus, journeyToday, recentPenalties, utcYesterdayStr, type Penalty, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -42,7 +42,17 @@
     }
   }
 
+  let penalties = $state<Penalty[]>([]);
+  const missedYesterday = $derived(penalties.filter((p) => p.date === utcYesterdayStr()));
+  const missedXp = $derived(missedYesterday.reduce((s, p) => s + p.xp, 0));
+  const missedWeek = $derived(penalties.length);
+
   async function refresh() {
+    try {
+      penalties = await recentPenalties();
+    } catch {
+      /* collectie nog niet aangemaakt of offline */
+    }
     try {
       focus = await journeyFocus(date);
     } catch {
@@ -144,6 +154,24 @@
     <div class="bar"><span style:width={total ? (done / total) * 100 + '%' : '0'}></span></div>
   </div>
 
+
+  {#if missedYesterday.length}
+    <section class="card stack missed">
+      <div class="spread">
+        <span class="eyebrow down">Gisteren gemist</span>
+        <span class="chip lost num">−{missedXp} XP</span>
+      </div>
+      {#each missedYesterday as p (p.id)}
+        <div class="spread small">
+          <span>✗ {p.text}</span>
+          {#if p.streak_lost > 1}<span class="muted">reeks van {p.streak_lost} kwijt</span>{/if}
+        </div>
+      {/each}
+      {#if missedWeek > missedYesterday.length}
+        <span class="small muted">Deze week {missedWeek} keer een doel gemist.</span>
+      {/if}
+    </section>
+  {/if}
 
   {#if focus}
     <section class="card stack north">
@@ -299,6 +327,13 @@
   .goal.done .check {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .missed {
+    border: 1px solid color-mix(in srgb, var(--down) 45%, transparent);
+  }
+  .lost {
+    background: color-mix(in srgb, var(--down) 18%, transparent);
+    color: var(--down);
   }
   .north {
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);

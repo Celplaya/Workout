@@ -19,6 +19,8 @@ export interface Verse {
   ar: string[];
   nl: string[];
   tr: string[];
+  /** Begint bij vers 1 van een soera met basmala (die staat dan los als kop). */
+  basmala?: boolean;
 }
 
 export interface Hadith {
@@ -72,6 +74,70 @@ export function lessonFor(date: string, data: Pick<LearnData, 'verses' | 'hadith
 
 export function verseRef(v: Verse): string {
   return `${v.name} ${v.surah}:${v.from}${v.to !== v.from ? '–' + v.to : ''}`;
+}
+
+// ---- Koran lezen ----
+
+export interface SurahInfo {
+  n: number;
+  name: string;
+  arabicname: string;
+  englishname: string;
+  count: number;
+}
+
+export interface QuranIndex {
+  total: number;
+  surahs: SurahInfo[];
+  sources: { ar: string; nl: string; tr: string };
+}
+
+export interface Surah {
+  n: number;
+  name: string;
+  arabicname: string;
+  basmala: boolean;
+  basmala_text: string;
+  verses: { ar: string; nl: string; tr: string }[];
+}
+
+let indexLoading: Promise<QuranIndex> | null = null;
+export function loadQuranIndex(): Promise<QuranIndex> {
+  indexLoading ??= fetch('/quran/index.json')
+    .then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    })
+    .catch((e) => {
+      indexLoading = null;
+      throw e;
+    });
+  return indexLoading;
+}
+
+export async function loadSurah(n: number): Promise<Surah> {
+  const r = await fetch(`/quran/${n}.json`);
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+/** Hoeveel verzen er vóór (surah, ayah) staan: je voortgang door de hele Koran. */
+export function versesBefore(index: Pick<QuranIndex, 'surahs'>, surah: number, ayah: number): number {
+  let n = 0;
+  for (const s of index.surahs) {
+    if (s.n >= surah) break;
+    n += s.count;
+  }
+  return n + Math.max(0, ayah - 1);
+}
+
+/** Volgende leeswijzer na het lezen van `read` verzen vanaf (surah, ayah). */
+export function advance(index: Pick<QuranIndex, 'surahs'>, surah: number, ayah: number, read: number) {
+  const s = index.surahs[surah - 1];
+  const next = ayah + read;
+  if (next <= s.count) return { surah, ayah: next, done: false };
+  if (surah >= 114) return { surah: 1, ayah: 1, done: true }; // hele Koran uit: opnieuw beginnen
+  return { surah: surah + 1, ayah: 1, done: false };
 }
 
 // ---- herhaalvraag ----

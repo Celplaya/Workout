@@ -14,6 +14,9 @@ niets zelf vertaald of samengevat:
     boek 78 "Al-Adab" (goede omgangsvormen). Turks en Engels: een
     Nederlandse vertaling staat niet in deze bron.
 
+Daarnaast de hele Koran per soera voor "Koran lezen" (web/public/quran/):
+dezelfde drie edities, ongewijzigd.
+
 De lijst met verzen hieronder is een keuze van verzen over het dagelijks
 leven en karakter; de tekst zelf komt altijd uit de bron. Opnieuw draaien:
     python3 scripts/build-learn-data.py
@@ -49,6 +52,18 @@ QURAN = {"ar": "ara-quransimple", "nl": "nld-fredleemhuis", "tr": "tur-diyanetis
 MAX_HADITH_CHARS = 900
 
 
+# In deze Arabische editie staat de basmala vóór vers 1 van elke soera (behalve
+# 1, waar hij vers 1 ís, en 9, die er geen heeft). Hij hoort niet bij het vers;
+# we halen hem eraf en tonen hem als kop boven de soera.
+BASMALA = None
+
+
+def strip_basmala(lang, surah, verse, text):
+    if lang != "ar" or verse != 1 or surah in (1, 9) or not BASMALA:
+        return text
+    return text[len(BASMALA) + 1:] if text.startswith(BASMALA + " ") else text
+
+
 def get(url):
     with urllib.request.urlopen(url, timeout=60) as r:
         return json.load(r)
@@ -70,7 +85,8 @@ def build_verses():
                 "name": names[s]["name"], "arabicname": names[s]["arabicname"]}
         for lang, ed in QURAN.items():
             ch = chapter(ed, s)
-            item[lang] = [ch[v] for v in range(a, b + 1)]
+            item[lang] = [strip_basmala(lang, s, v, ch[v]) for v in range(a, b + 1)]
+        item["basmala"] = a == 1 and s not in (1, 9)
         out.append(item)
     return {"sources": {"ar": "Tanzil Simple (tanzil.net)", "nl": "Fred Leemhuis (via tanzil.net)",
                         "tr": "Diyanet İşleri (via tanzil.net)"}, "verses": out}
@@ -97,7 +113,37 @@ def build_hadith():
             "note": "Geen Nederlandse vertaling beschikbaar in deze bron.", "hadith": out}
 
 
+QURAN_OUT = os.path.join(os.path.dirname(__file__), "..", "web", "public", "quran")
+
+
+def build_quran():
+    """Hele Koran, één bestand per soera, plus een index met namen en aantallen."""
+    info = get(f"{R}/quran-api/1/info.json")
+    global BASMALA
+    eds = {lang: get(f"{R}/quran-api/1/editions/{ed}.json")["quran"] for lang, ed in QURAN.items()}
+    BASMALA = eds["ar"][0]["text"]  # 1:1 is de basmala zelf
+    by = {lang: {(v["chapter"], v["verse"]): strip_basmala(lang, v["chapter"], v["verse"], v["text"]) for v in vs}
+          for lang, vs in eds.items()}
+    os.makedirs(QURAN_OUT, exist_ok=True)
+    index = []
+    for c in info["chapters"]:
+        n = c["chapter"]
+        count = len(c["verses"])
+        verses = [{lang: by[lang][(n, v)] for lang in QURAN} for v in range(1, count + 1)]
+        with open(os.path.join(QURAN_OUT, f"{n}.json"), "w", encoding="utf-8") as f:
+            json.dump({"n": n, "name": c["name"], "arabicname": c["arabicname"], "basmala": n not in (1, 9),
+                       "basmala_text": BASMALA if n not in (1, 9) else "", "verses": verses}, f,
+                      ensure_ascii=False, separators=(",", ":"))
+        index.append({"n": n, "name": c["name"], "arabicname": c["arabicname"], "englishname": c["englishname"], "count": count})
+    with open(os.path.join(QURAN_OUT, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"sources": {"ar": "Tanzil Simple (tanzil.net)", "nl": "Fred Leemhuis (via tanzil.net)",
+                               "tr": "Diyanet İşleri (via tanzil.net)"}, "total": sum(s["count"] for s in index),
+                   "surahs": index}, f, ensure_ascii=False, separators=(",", ":"))
+    print("quran", len(index), "soera's")
+
+
 def main():
+    build_quran()
     os.makedirs(OUT, exist_ok=True)
     for name, data in (("verses.json", build_verses()), ("hadith.json", build_hadith())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:

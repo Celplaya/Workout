@@ -86,6 +86,30 @@ export async function journeyToday(): Promise<JourneyToday> {
   return { goals, totalXp: items.reduce((s, i) => s + (i.total_xp_earned || 0), 0), trophies, openEndGoals };
 }
 
+// ---- gemiste doelen (strengere journey, zie pb_hooks/strict_lib.js) ----
+
+export interface Penalty {
+  id: string;
+  date: string;
+  text: string;
+  xp: number;
+  streak_lost: number;
+}
+
+/** Straffen van de afgelopen 7 dagen (UTC-dagen, zoals journey telt). */
+export async function recentPenalties(): Promise<Penalty[]> {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - 7);
+  return pb.collection('penalties').getFullList<Penalty>({
+    filter: pb.filter('user = {:u} && date >= {:d}', { u: userId(), d: d.toISOString().slice(0, 10) }),
+    sort: '-date',
+  });
+}
+
+export function utcYesterdayStr() {
+  return utcYesterday();
+}
+
 // ---- groot doel en dagvraag (journey's FocusBar, in journey_state) ----
 
 export interface DailyFocus {

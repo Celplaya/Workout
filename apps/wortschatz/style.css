@@ -314,3 +314,33 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--brass);outline-
 .teacher-note{margin:0 0 10px}
 .teacher-min{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px;color:var(--muted)}
 .teacher-min .progress{flex:1}
+
+/* ===== Journey-stijl =====
+   Wortschatz draait als tab Woorden in de Journey-app. Met data-journey op
+   <html> (zie wortschatz.html) krijgt hij dezelfde donkere kleuren en hetzelfde
+   lettertype als de rest. De kleuren voor der/die/das blijven, die betekenen iets. */
+:root[data-journey]{
+  --bg:#0e0f11 !important; --panel:#17191c !important; --panel2:#202327 !important; --line:#2a2e33 !important;
+  --ink:#eef0f2 !important; --muted:#8b9198 !important;
+  --brass:#c6f36b !important; --brass-dim:#8fb544 !important;
+  --accent2:#5cc98f !important; --accent2-dim:#3f9d6b !important; --accent2-soft:#1b2a22 !important;
+  --der:#7fa5c4 !important; --die:#d08f9c !important; --das:#5cc98f !important;
+  --r:16px !important; --r-sm:12px !important; --r-lg:22px !important;
+  --shadow-sm:none !important; --shadow-md:none !important; --shadow-lg:none !important;
+  color-scheme:dark;
+}
+:root[data-journey] body,:root[data-journey] button,:root[data-journey] input{
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,sans-serif;
+}
+:root[data-journey] .logo,:root[data-journey] h2,:root[data-journey] .tn b,:root[data-journey] .wotd-word,
+:root[data-journey] .node-title,:root[data-journey] .answer,:root[data-journey] .fx-toast,
+:root[data-journey] .done .big,:root[data-journey] .done .summary-item b{
+  font-family:inherit;font-weight:800;letter-spacing:-.02em;
+}
+/* Tekst op de lime accentkleur moet donker zijn. */
+:root[data-journey] .btn-main,:root[data-journey] .node-ribbon{color:#11140b}
+:root[data-journey] .btn-main{box-shadow:none}
+/* Licht thema bestaat hier niet. */
+:root[data-journey] .theme-toggle{display:none}
+/* Ruimte tussen lidwoord en woord (zat eerder in het oude lettertype). */
+:root[data-journey] .art{margin-right:.28em}
