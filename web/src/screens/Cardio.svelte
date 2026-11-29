@@ -67,14 +67,14 @@
     if (!confirm('Deze sessie verwijderen?')) return;
     stopInterval();
     const sid = session.id;
-    go('', true);
+    go('training', true);
     await deleteSession(sid);
   }
 </script>
 
 <div class="page no-tabs">
   <div class="header">
-    <button class="back" onclick={() => go('')}>‹ Vandaag</button>
+    <button class="back" onclick={() => go('training')}>‹ Training</button>
     <SyncDot />
   </div>
   <h1>{session.day_name}</h1>

@@ -3,13 +3,15 @@
 
   const tabs = [
     { path: '', label: 'Vandaag', icon: 'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z' },
-    { path: 'skills', label: 'Skills', icon: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z' },
-    { path: 'history', label: 'Voortgang', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { path: 'schedule', label: 'Schema', icon: 'M4 6h16M4 12h16M4 18h10' },
-    { path: 'settings', label: 'Instellingen', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5L7 17M17 17l1.5 1.5M5.5 5.5L7 7' },
+    { path: 'journey', label: 'Journey', icon: 'M5 21V4M5 4h11l-2 4 2 4H5' },
+    { path: 'learn', label: 'Leren', icon: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5' },
+    { path: 'words', label: 'Woorden', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
+    { path: 'training', label: 'Training', icon: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12' },
   ];
+  // Pagina's onder Training (oude Workout-tabs) en Instellingen (via Vandaag).
+  const TRAINING = ['training', 'session', 'summary', 'skills', 'history', 'exercise', 'body', 'schedule', 'day', 'plan', 'guides'];
   const active = (p: string) =>
-    p === route.name || (p === 'history' && (route.name === 'exercise' || route.name === 'body')) || (p === 'schedule' && route.name === 'day');
+    p === route.name || (p === 'training' && TRAINING.includes(route.name)) || (p === '' && route.name === 'settings');
 </script>
 
 <nav>

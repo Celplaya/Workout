@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrainingNav from '../components/TrainingNav.svelte';
   import InfoButton from '../components/InfoButton.svelte';
   import Gear from '../components/Gear.svelte';
   import Proposals from '../components/Proposals.svelte';
@@ -47,6 +48,7 @@
 </script>
 
 <div class="page">
+  <TrainingNav />
   <div class="header">
     <span class="eyebrow">{longDate(now)}</span>
     <SyncDot />

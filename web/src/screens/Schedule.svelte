@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrainingNav from '../components/TrainingNav.svelte';
   import { WEEKDAYS_SHORT } from '../lib/dates';
   import { planFor, store } from '../lib/data.svelte';
 
@@ -7,6 +8,7 @@
 </script>
 
 <div class="page">
+  <TrainingNav />
   <div class="header"><h1>Schema</h1></div>
   <div class="list">
     {#each days as d (d.id)}

@@ -10,9 +10,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Workout Program',
-        short_name: 'Workout',
-        description: 'Persoonlijke trainingslog',
+        name: 'Journey',
+        short_name: 'Journey',
+        description: 'Doelen, leren, woorden en training in één app',
         lang: 'nl',
         start_url: '/',
         scope: '/',
@@ -27,10 +27,14 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+        // Ruimte voor de ingebedde apps (journey, Wortschatz) en de lesdata.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Wortschatz laadt zijn bestanden met ?v=<commit> (tegen de iOS-cache).
+        ignoreURLParametersMatching: [/^v$/],
         navigateFallback: '/index.html',
         // PocketBase API and admin dashboard must never be served from the cache.
-        navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/_\//, /^\/journey\//, /^\/words\//],
         cleanupOutdatedCaches: true,
       },
     }),

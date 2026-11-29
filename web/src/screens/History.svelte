@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrainingNav from '../components/TrainingNav.svelte';
   import { addDays, isoDate, parseDate, shortDate, weekStart, WEEKDAYS_SHORT } from '../lib/dates';
   import { store } from '../lib/data.svelte';
   import { amount, kg, volume } from '../lib/format';
@@ -55,6 +56,7 @@
 </script>
 
 <div class="page">
+  <TrainingNav />
   <div class="header"><h1>Voortgang</h1></div>
   <div class="tabs2">
     <a class="on" href="#/history">Kracht</a>

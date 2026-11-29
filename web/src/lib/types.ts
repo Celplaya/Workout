@@ -142,6 +142,20 @@ export interface Daily extends Base {
   synced: number;
 }
 
+/** One day of the daily lesson (tab Leren). */
+export interface LearnLog extends Base {
+  /** Local date YYYY-MM-DD */
+  date: string;
+  /** Verse id (e.g. "2:153") and hadith id (e.g. "nawawi:1") of that day. */
+  verse: string;
+  hadith: string;
+  /** epoch ms when marked as read, 0 = not yet */
+  read_at: number;
+  /** Date the recall question about this lesson was answered ('' = not yet). */
+  quiz_date: string;
+  quiz_ok: boolean;
+}
+
 export interface Collections {
   exercises: Exercise;
   days: Day;
@@ -153,6 +167,7 @@ export interface Collections {
   dismissals: Dismissal;
   activities: Activity;
   daily: Daily;
+  learn_log: LearnLog;
 }
 
 export type CollectionName = keyof Collections;
@@ -168,10 +183,11 @@ export const COLLECTIONS: CollectionName[] = [
   'dismissals',
   'activities',
   'daily',
+  'learn_log',
 ];
 
 /** Collections the server may not have yet (migration pending): pulling them may 404. */
-export const OPTIONAL: CollectionName[] = ['activities', 'daily'];
+export const OPTIONAL: CollectionName[] = ['activities', 'daily', 'learn_log'];
 
 export interface OutboxOp {
   seq?: number;

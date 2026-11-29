@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrainingNav from '../components/TrainingNav.svelte';
   import Gear from '../components/Gear.svelte';
   import Proposals from '../components/Proposals.svelte';
   import { patch, remove, save, setSkillAchieved, store } from '../lib/data.svelte';
@@ -64,6 +65,7 @@
 </script>
 
 <div class="page">
+  <TrainingNav />
   <div class="header"><h1>Skills</h1></div>
 
   <div class="card stack">

@@ -19,6 +19,9 @@
   import InfoSheet from './components/InfoSheet.svelte';
   import Summary from './screens/Summary.svelte';
   import Today from './screens/Today.svelte';
+  import Home from './screens/Home.svelte';
+  import Learn from './screens/Learn.svelte';
+  import Embed from './components/Embed.svelte';
   import { store } from './lib/data.svelte';
   import { pb } from './lib/pb';
   import { go, route } from './lib/router.svelte';
@@ -50,6 +53,7 @@
   const param = $derived(route.params[0] ?? '');
   const activeId = $derived(store.active?.id ?? '');
   const inSession = $derived(route.name === 'session' && !!activeId);
+  const embedded = $derived(route.name === 'journey' || route.name === 'words' ? route.name : null);
 </script>
 
 {#if !authed}
@@ -87,10 +91,17 @@
     {#key param}<Day id={param} />{/key}
   {:else if route.name === 'settings'}
     <Settings {needRefresh} onupdate={() => updateSW(true)} />
-  {:else}
+  {:else if route.name === 'training'}
     <Today />
+  {:else if route.name === 'learn'}
+    <Learn />
+  {:else if embedded}
+    <!-- journey / Woorden: zie Embed hieronder -->
+  {:else}
+    <Home />
   {/if}
 
+  <Embed show={inSession ? null : embedded} />
   {#if !inSession}<TabBar />{/if}
   <RestBar withTabs={!inSession} />
 {/if}

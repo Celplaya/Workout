@@ -1,4 +1,27 @@
-# Workout Program
+# Journey
+
+Eén app voor de iPhone (PWA) met alles op één plek: **Vandaag**, **Journey**, **Leren**, **Woorden** en **Training**. Alles draait op één PocketBase op de NAS (`:8092`) met één login.
+
+- **Vandaag:** je dagelijkse doelen uit journey (afvinken kan hier direct), de les van vandaag, je Duitse kaarten en de training van vandaag, met één voortgangsbalk.
+- **Journey:** de journey-app (`apps/journey`, React), ongewijzigd ingebed.
+- **Leren:** elke dag een Koranvers (Arabisch, Nederlands van Fred Leemhuis, Turks van Diyanet İşleri) en een hadith (Turks en Engels; een Nederlandse vertaling staat niet in de bron). De volgende dag krijg je een invulvraag over het vers van gisteren. Taal kies je bovenaan: Nederlands, Türkçe of beide. "Gelezen" vinkt het journey-doel **Dagelijkse les** af (naam aan te passen in Instellingen). De teksten komen ongewijzigd uit de bronnen; `scripts/build-learn-data.py` bouwt `web/public/learn/*.json`.
+- **Woorden:** Wortschatz (`apps/wortschatz`, plain JS), ongewijzigd ingebed. Haal je het minimum (10 Duitse kaarten), dan vinkt Vandaag meteen **Duits oefenen** af.
+- **Training:** de trainingslog hieronder, met bovenaan Vandaag · Skills · Voortgang · Schema. Instellingen zit onder het tandwiel op Vandaag.
+
+journey en Wortschatz draaien in een iframe op dezelfde origin, dus ze delen de login. Hun data staat nu in `journey_state`, `words_state`, `categories` en `items` op deze server; `pb_hooks/xp.pb.js` rekent zoals voorheen de XP uit.
+
+## Overstappen vanaf de losse apps (eenmalig)
+
+1. **TrueNAS → Datasets:** maak `Opslag/workout-hooks`.
+2. **Runner-app** (`truenas-workout`): voeg storage toe: host path `workout-hooks` → `/hooks`.
+3. **PocketBase-app** (`workout-pb`): voeg storage toe: host path `workout-hooks` → `/pb_hooks`.
+4. Merge de branch naar `main`; de runner deployt. **Herstart daarna `workout-pb`** (nieuwe migraties en hooks).
+5. Open de app → tandwiel → **Data uit oude apps overzetten**. Vul het IP-adres van de NAS in (zoals bij de Garmin-app) en je wachtwoorden van de oude journey en Wortschatz. Opnieuw doen is veilig.
+6. **Garmin-app** (`workout-garmin`): verwijder de variabelen `JOURNEY_PB_*` en `WORTSCHATZ_PB_*` en herstart. Meditatie en Duits gaan nu naar deze server, met de `PB_*`-login.
+7. **iPhone:** verwijder de oude beginschermiconen en zet de app opnieuw op het beginscherm (iOS neemt de nieuwe naam "Journey" pas dan over).
+8. Werkt alles, stop dan de oude apps (journey `:8091`, Wortschatz `:8090`). Bewaar hun data nog even.
+
+# Workout Program (onderdeel Training)
 
 Persoonlijke trainingslog voor de iPhone, als PWA ("Zet op beginscherm" in Safari).
 Alle data staat in PocketBase op de NAS, alleen bereikbaar via Tailscale. Er is geen cloud en geen tracking.

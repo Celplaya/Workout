@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Work+Sans:wght@300;400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+:root {
+  --background: #f5efe6;
+  --foreground: #2c1f14;
+  --card: #fdf8f2;
+  --card-foreground: #2c1f14;
+  --primary: #8b5e3c;
+  --primary-foreground: #fdf8f2;
+  --secondary: #e8d9c8;
+  --secondary-foreground: #5c3d2a;
+  --muted: #ede3d8;
+  --muted-foreground: #7a6050;
+  --accent: #c8956c;
+  --accent-foreground: #fdf8f2;
+  --border: #d9c9b8;
+  --ring: #c8956c;
+  --radius: 0.75rem;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Work Sans', sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+
+/* Paper texture overlay */
+.paper-texture {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
+textarea:focus { outline: none; }
+
+.entry-card:hover { transform: translateY(-1px); }
+.entry-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+
+/* Ruled lines for writing area — spacing must match the textarea's
+   line-height (leading-5 = 20px) so each rule sits under a text line.
+   A browser's text caret always spans the full line-height, so keeping
+   this as close as possible to the font size (16px) is what keeps the
+   caret from looking oversized — 28px and then 24px still weren't
+   close enough. 20px is close to the practical floor for 16px text
+   before line-height starts clipping ascenders/descenders. */
+.ruled-lines {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 19px,
+    #d9c9b8 19px,
+    #d9c9b8 20px
+  );
+  background-size: 100% 20px;
+  background-position: 0 0;
+}
+
+.font-display { font-family: 'Lora', serif; }
+
+@keyframes trophyToastIn {
+  0%   { opacity: 0; transform: translate(-50%, -16px); }
+  15%  { opacity: 1; transform: translate(-50%, 0); }
+  85%  { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -16px); }
+}
+.trophy-toast { animation: trophyToastIn 3.2s ease-in-out forwards; }
+
+@keyframes trophyPop {
+  0%   { transform: scale(0.9); }
+  50%  { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.trophy-pop { animation: trophyPop 0.4s ease-out; }
+
+@keyframes auraPulse {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.06); }
+}
+.aura-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: auraPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes groundGlowPulse {
+  0%, 100% { opacity: 0.22; }
+  50%      { opacity: 0.42; }
+}
+.ground-glow { animation: groundGlowPulse 2.2s ease-in-out infinite; }
+
+@keyframes boltFlicker {
+  0%, 38%, 46%, 100% { opacity: 0; }
+  40%, 44%           { opacity: 0.9; }
+}
+.bolt-flicker { animation: boltFlicker 1.6s steps(1, end) infinite; }

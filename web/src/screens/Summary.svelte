@@ -147,7 +147,7 @@
       </div>
     {/each}
 
-    <button class="btn primary big" onclick={() => go('', true)}>Klaar</button>
+    <button class="btn primary big" onclick={() => go('training', true)}>Klaar</button>
     <button class="btn ghost danger small" onclick={del}>Sessie verwijderen</button>
   </div>
 {/if}

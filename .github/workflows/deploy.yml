@@ -1,10 +1,12 @@
-name: Deploy workout
+name: Deploy Journey
 
-# Zelfde recept als Wortschatz en journey: de self-hosted runner op de NAS
-# (myoung34/github-runner, label "truenas") bouwt de app en kopieert hem naar
-# twee datasets die ook in de PocketBase-app gekoppeld zijn:
+# Journey = training + journey + Wortschatz + Leren in één app op :8092.
+# De self-hosted runner op de NAS (myoung34/github-runner, label "truenas")
+# bouwt de app en kopieert hem naar datasets die ook in de PocketBase-app
+# (workout-pb) gekoppeld zijn:
 #   workout-public     → runner: /deploy      · PocketBase: /pb_public
 #   workout-migrations → runner: /migrations  · PocketBase: /pb_migrations
+#   workout-hooks      → runner: /hooks       · PocketBase: /pb_hooks
 
 on:
   push:
@@ -26,6 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -38,14 +44,14 @@ jobs:
           npm ci
           npm test
           npm run check
-          npm run build
+          npm run build   # bouwt eerst journey en Wortschatz mee (scripts/embed.sh)
 
       - name: Migraties controleren op een lege testdatabase
         run: |
           set -eu
           APP_DIR="$RUNNER_TEMP/pb" sh deploy/install-pocketbase.sh
           tmp="$(mktemp -d)"
-          "$RUNNER_TEMP/pb/bin/pocketbase" migrate up --dir="$tmp" --migrationsDir=pb_migrations
+          "$RUNNER_TEMP/pb/bin/pocketbase" migrate up --dir="$tmp" --migrationsDir=pb_migrations --hooksDir=pb_hooks
           rm -rf "$tmp"
 
       - name: Controleren of de mappen gekoppeld zijn
@@ -74,4 +80,20 @@ jobs:
           after="$(cd /migrations && ls *.js | sort)"
           if [ "$before" != "$after" ]; then
             echo "::warning::Nieuwe database-migratie. Herstart de PocketBase-app (workout-pb) in TrueNAS, dan voert hij hem uit."
+          fi
+
+      - name: Hooks naar /hooks kopiëren
+        run: |
+          set -eu
+          if [ ! -d /hooks ] || [ ! -w /hooks ]; then
+            echo "::warning::/hooks is niet gekoppeld in de runner-app. Zonder hooks rekent journey geen XP uit en werkt 'Data uit oude apps overzetten' niet. Koppel de dataset workout-hooks op /hooks (runner) en /pb_hooks (workout-pb)."
+            exit 0
+          fi
+          before="$(cd /hooks && cat *.js 2>/dev/null | sha256sum || true)"
+          rm -f /hooks/*.js
+          cp pb_hooks/*.js /hooks/
+          chmod -R a+rX /hooks
+          after="$(cd /hooks && cat *.js | sha256sum)"
+          if [ "$before" != "$after" ]; then
+            echo "::warning::Hooks gewijzigd. Herstart de PocketBase-app (workout-pb) in TrueNAS."
           fi

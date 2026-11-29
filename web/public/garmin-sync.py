@@ -21,19 +21,20 @@ Omgevingsvariabelen:
   FAKE_FILE                       test: lees activiteiten uit dit JSON-bestand
   ONCE                            test: één ronde en dan stoppen
 
-Meditatie -> journey (optioneel, alleen als JOURNEY_PB_URL gezet is):
-  JOURNEY_PB_URL                  bijv. http://192.168.1.3:8091
-  JOURNEY_PB_EMAIL, JOURNEY_PB_PASSWORD   je login van journey
+Meditatie en Duits -> journey (staat aan; journey en Wortschatz draaien sinds
+de samenvoeging op dezelfde server als PB_URL, met dezelfde login):
   JOURNEY_MEDITATION_ITEM         naam van het doel (standaard "10 min mediteren")
   MEDITATION_MIN                  minimale duur in minuten (standaard 10)
-  Een Garmin-meditatie van vandaag die lang genoeg is, vinkt dat dagelijkse
-  doel af. Journey rekent XP en streak zelf uit (pb_hooks/xp.pb.js).
-
-Wortschatz -> journey (optioneel, naast de JOURNEY_*-variabelen):
-  WORTSCHATZ_PB_URL               bijv. http://192.168.1.3:8090
-  WORTSCHATZ_PB_EMAIL, WORTSCHATZ_PB_PASSWORD   je login van Wortschatz
-  WORTSCHATZ_MIN                  minimum Duitse kaarten per dag (standaard 10)
   JOURNEY_LANGUAGE_ITEM           naam van het doel (standaard "Duits oefenen")
+  WORTSCHATZ_MIN                  minimum Duitse kaarten per dag (standaard 10)
+  JOURNEY_SYNC=0                  zet dit allemaal uit
+  Een Garmin-meditatie van vandaag die lang genoeg is, of genoeg Duitse
+  kaarten in Wortschatz, vinkt dat dagelijkse doel af. Journey rekent XP en
+  streak zelf uit (pb_hooks/xp.pb.js).
+
+  Alleen nog nodig als journey/Wortschatz op een eigen server draaien (de oude
+  losse apps): JOURNEY_PB_URL, JOURNEY_PB_EMAIL, JOURNEY_PB_PASSWORD en
+  WORTSCHATZ_PB_URL, WORTSCHATZ_PB_EMAIL, WORTSCHATZ_PB_PASSWORD.
 
 De hersteldata gebruikt nog de onofficiële bibliotheek `garminconnect`. Als
 Garmin de inlog verandert, werkt dat deel een tijd niet tot die bibliotheek is
@@ -291,8 +292,7 @@ def sync_meditation(acts):
     """Vink het dagelijkse meditatiedoel in journey af als Garmin vandaag een
     meditatie van minstens MEDITATION_MIN minuten heeft. Journey's eigen hook
     rekent XP en streak uit; wij zetten alleen `completed` op true."""
-    url = os.environ.get("JOURNEY_PB_URL")
-    if not url:
+    if os.environ.get("JOURNEY_SYNC") == "0":
         return
     min_minutes = int(os.environ.get("MEDITATION_MIN", "10"))
     name = os.environ.get("JOURNEY_MEDITATION_ITEM", "10 min mediteren")
@@ -311,9 +311,16 @@ def sync_meditation(acts):
     tick_journey_item(name, f"meditatie vandaag {minutes:.0f} min")
 
 
+def journey_pb():
+    """journey staat op de hoofdserver, tenzij JOURNEY_PB_URL naar een oude losse app wijst."""
+    if os.environ.get("JOURNEY_PB_URL"):
+        return PB(env("JOURNEY_PB_URL"), env("JOURNEY_PB_EMAIL"), env("JOURNEY_PB_PASSWORD"))
+    return PB(env("PB_URL"), env("PB_EMAIL"), env("PB_PASSWORD"))
+
+
 def tick_journey_item(name, why):
     """Vink een dagelijks journey-doel af (journey's hook doet XP/streak)."""
-    jpb = PB(env("JOURNEY_PB_URL"), env("JOURNEY_PB_EMAIL"), env("JOURNEY_PB_PASSWORD"))
+    jpb = journey_pb()
     flt = urllib.parse.quote(f'text = "{name}" && type = "dagelijks" && owner = "{jpb.user}"')
     items = jpb.call("GET", f"/api/collections/items/records?perPage=2&filter={flt}").get("items") or []
     if not items:
@@ -331,16 +338,22 @@ def tick_journey_item(name, why):
 def sync_language():
     """Vink "Duits oefenen" af als Wortschatz vandaag genoeg Duitse kaarten
     telt (S.log[vandaag].de, sinds de Herr Brandt-update)."""
-    url = os.environ.get("WORTSCHATZ_PB_URL")
-    if not url or not os.environ.get("JOURNEY_PB_URL"):
+    if os.environ.get("JOURNEY_SYNC") == "0":
         return
     minimum = int(os.environ.get("WORTSCHATZ_MIN", "10"))
-    wpb = PB(url, env("WORTSCHATZ_PB_EMAIL"), env("WORTSCHATZ_PB_PASSWORD"))
+    if os.environ.get("WORTSCHATZ_PB_URL"):  # oude losse app
+        wpb = PB(env("WORTSCHATZ_PB_URL"), env("WORTSCHATZ_PB_EMAIL"), env("WORTSCHATZ_PB_PASSWORD"))
+        collection = "user_state"
+    else:
+        wpb = PB(env("PB_URL"), env("PB_EMAIL"), env("PB_PASSWORD"))
+        collection = "words_state"
     flt = urllib.parse.quote(f'owner = "{wpb.user}"')
-    recs = wpb.call("GET", f"/api/collections/user_state/records?perPage=1&filter={flt}").get("items") or []
+    recs = wpb.call("GET", f"/api/collections/{collection}/records?perPage=1&filter={flt}").get("items") or []
     data = (recs[0].get("data") if recs else None) or {}
-    today = dt.date.today().isoformat()
-    count = int(((data.get("log") or {}).get(today) or {}).get("de") or 0)
+    # Wortschatz telt per UTC-dag (toISOString); kijk voor de zekerheid naar beide.
+    log_ = data.get("log") or {}
+    days = {dt.date.today().isoformat(), dt.datetime.now(dt.timezone.utc).date().isoformat()}
+    count = max(int((log_.get(d) or {}).get("de") or 0) for d in days)
     if count >= minimum:
         tick_journey_item(os.environ.get("JOURNEY_LANGUAGE_ITEM", "Duits oefenen"), f"Wortschatz vandaag {count} Duitse kaarten")
 
