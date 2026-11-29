@@ -4,7 +4,7 @@
   import { markStale } from '../components/Embed.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { store } from '../lib/data.svelte';
-  import { journeyToday, LANGUAGE_GOAL, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type JourneyToday, type WordsToday } from '../lib/hub';
+  import { journeyFocus, journeyToday, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -20,7 +20,34 @@
   let wordsLoaded = $state(false);
   const busy = new Set<string>();
 
+  // ---- groot doel en dagvraag ----
+  let focus = $state<Focus | null>(null);
+  let focusDraft = $state('');
+  let savingFocus = $state(false);
+  let editingFocus = $state(false);
+
+  async function answerFocus() {
+    const text = focusDraft.trim();
+    if (!text || savingFocus) return;
+    savingFocus = true;
+    try {
+      await saveDailyFocus(date, text);
+      markStale('journey');
+      focus = await journeyFocus(date);
+      editingFocus = false;
+    } catch {
+      journeyError = 'Opslaan lukte niet (offline?).';
+    } finally {
+      savingFocus = false;
+    }
+  }
+
   async function refresh() {
+    try {
+      focus = await journeyFocus(date);
+    } catch {
+      /* offline */
+    }
     try {
       journey = await journeyToday();
       journeyError = '';
@@ -88,9 +115,15 @@
   const trainingOpen = $derived(!!day && day.kind !== 'rest' && !trained);
 
   // ---- totaal ----
-  const total = $derived(goals.length + 1 + (words ? 1 : 0) + (day && day.kind !== 'rest' ? 1 : 0));
+  const total = $derived(
+    goals.length + 1 + (focus ? 1 : 0) + (words ? 1 : 0) + (day && day.kind !== 'rest' ? 1 : 0),
+  );
   const done = $derived(
-    goalsDone + (lessonRead ? 1 : 0) + (words && words.german >= WORDS_MIN ? 1 : 0) + (day && day.kind !== 'rest' && trained ? 1 : 0),
+    goalsDone +
+      (lessonRead ? 1 : 0) +
+      (focus?.today ? 1 : 0) +
+      (words && words.german >= WORDS_MIN ? 1 : 0) +
+      (day && day.kind !== 'rest' && trained ? 1 : 0),
   );
 </script>
 
@@ -110,6 +143,56 @@
     <span class="muted">{done} van {total} gedaan{done === total && total > 0 ? ' — alles af 🎉' : ''}</span>
     <div class="bar"><span style:width={total ? (done / total) * 100 + '%' : '0'}></span></div>
   </div>
+
+
+  {#if focus}
+    <section class="card stack north">
+      <span class="eyebrow">Waar je het voor doet</span>
+      {#if focus.northStar}
+        <button class="star" onclick={() => go('journey')}>🎯 {focus.northStar}</button>
+      {:else}
+        <button class="star muted" onclick={() => go('journey')}>🎯 Stel je grote doel in (in Journey)</button>
+      {/if}
+
+      {#if focus.today && !editingFocus}
+        <button class="today-focus" onclick={() => { focusDraft = focus?.today?.text ?? ''; editingFocus = true; }}>
+          <span class="small muted">Vandaag doe je:</span>
+          <span>{focus.today.text}</span>
+        </button>
+      {:else}
+        <label class="ask" for="focus">Wat doe je vandaag voor je doel?</label>
+        <div class="focus-row">
+          <input
+            id="focus"
+            class="field"
+            bind:value={focusDraft}
+            placeholder="Eén concreet ding…"
+            onkeydown={(e) => e.key === 'Enter' && answerFocus()}
+          />
+          <button class="btn primary save" onclick={answerFocus} disabled={!focusDraft.trim() || savingFocus}>Vastleggen</button>
+        </div>
+      {/if}
+
+      {#if journey?.trophies.length}
+        <div class="trophies">
+          {#each journey.trophies as t (t.id)}
+            <div class="trophy">
+              <div class="spread">
+                <span class="t-name">🏆 {t.text}</span>
+                {#if t.total}<span class="small muted num">{t.done}/{t.total}</span>{/if}
+              </div>
+              {#if t.total}
+                <div class="bar"><span style:width={(t.done / t.total) * 100 + '%'}></span></div>
+              {/if}
+              {#if t.next}<span class="small muted">Volgende stap: {t.next}</span>{/if}
+            </div>
+          {/each}
+        </div>
+      {:else if journey?.openEndGoals.length}
+        <div class="small muted">Open einddoelen: {journey.openEndGoals.slice(0, 3).join(' · ')}</div>
+      {/if}
+    </section>
+  {/if}
 
   <section class="card stack">
     <div class="spread">
@@ -216,6 +299,49 @@
   .goal.done .check {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .north {
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .star {
+    text-align: left;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .today-focus {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    font-weight: 600;
+  }
+  .ask {
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .focus-row {
+    display: flex;
+    gap: 8px;
+  }
+  .focus-row .save {
+    width: auto;
+    min-height: 50px;
+    flex: none;
+  }
+  .trophies {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 4px;
+  }
+  .trophy {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .t-name {
+    font-weight: 600;
   }
   .tile {
     text-align: left;

@@ -5,7 +5,7 @@
   import { pb } from '../lib/pb';
   import { clearFailed, runSync, sync } from '../lib/sync.svelte';
   import { DEFAULT_GOAL, getGoal, setGoal } from '../lib/learn';
-  import { importOldApps } from '../lib/hub';
+  import { getReminder, importOldApps, saveReminder, testReminder, type Reminder } from '../lib/hub';
   import { markStale } from '../components/Embed.svelte';
 
   let { needRefresh = false, onupdate }: { needRefresh?: boolean; onupdate?: () => void } = $props();
@@ -34,6 +34,80 @@
     localStorage.removeItem('uid');
     location.hash = '';
     location.reload();
+  }
+
+  // ---- avondherinnering ----
+  let rem = $state<Reminder | null>(null);
+  let remLoaded = $state(false);
+  let remEnabled = $state(false);
+  let remTime = $state('20:00');
+  let remUrl = $state('');
+  let remTopic = $state('');
+  let remToken = $state('');
+  let remBusy = $state(false);
+  let remMsg = $state('');
+  let remOk = $state(false);
+
+  getReminder()
+    .then((r) => {
+      rem = r;
+      if (r) {
+        remEnabled = r.enabled;
+        remTime = r.time || '20:00';
+        remUrl = r.ntfy_url;
+        remTopic = r.topic;
+        remToken = r.token;
+      }
+    })
+    .catch(() => (remMsg = 'Herinnering niet bereikbaar (server nog niet herstart?).'))
+    .finally(() => (remLoaded = true));
+
+  function errText(e: unknown) {
+    const err = e as { response?: { message?: string; data?: Record<string, { message?: string }> }; message?: string };
+    const field = err.response?.data && Object.entries(err.response.data)[0];
+    return field ? `${field[0]}: ${field[1]?.message}` : err.response?.message || err.message || 'onbekende fout';
+  }
+
+  async function saveRem(): Promise<boolean> {
+    remBusy = true;
+    remMsg = '';
+    try {
+      rem = await saveReminder(
+        {
+          enabled: remEnabled,
+          time: remTime,
+          ntfy_url: remUrl.trim(),
+          topic: remTopic.trim(),
+          token: remToken.trim(),
+          app_url: location.origin + '/',
+        },
+        rem?.id,
+      );
+      remMsg = remEnabled ? `Opgeslagen. Je krijgt om ${remTime} een melding als er nog iets open staat.` : 'Opgeslagen (herinnering staat uit).';
+      remOk = true;
+      return true;
+    } catch (e) {
+      remMsg = 'Opslaan mislukt: ' + errText(e);
+      remOk = false;
+      return false;
+    } finally {
+      remBusy = false;
+    }
+  }
+
+  async function testRem() {
+    if (!(await saveRem())) return;
+    remBusy = true;
+    try {
+      const r = await testReminder();
+      remMsg = r.open.length ? `Testmelding verstuurd (${r.open.length} open).` : 'Testmelding verstuurd (alles af).';
+      remOk = true;
+    } catch (e) {
+      remMsg = 'Test mislukt: ' + errText(e);
+      remOk = false;
+    } finally {
+      remBusy = false;
+    }
   }
 
   // ---- Leren ----
@@ -91,6 +165,30 @@
     <Stepper bind:value={rest} step={15} min={15} unit="s" integer />
     <span class="eyebrow" style="margin-top:8px">Standaard stapgrootte gewicht</span>
     <Stepper bind:value={increment} step={0.25} min={0.25} unit="kg" />
+  </div>
+
+  <div class="card stack">
+    <span class="eyebrow">Avondherinnering</span>
+    <p class="small muted">
+      Op het gekozen tijdstip krijg je via ntfy een melding met wat er vandaag nog open staat: doelen, de dagvraag, de
+      les. Staat alles af, dan krijg je niks.
+    </p>
+    {#if remLoaded}
+      <label class="toggle"><input type="checkbox" bind:checked={remEnabled} /> Herinnering aan</label>
+      <label class="small muted" for="rt">Tijd</label>
+      <input id="rt" class="field" type="time" bind:value={remTime} />
+      <label class="small muted" for="ru">ntfy-server (zoals de NAS hem bereikt)</label>
+      <input id="ru" class="field" bind:value={remUrl} placeholder="http://192.168.1.3:8080" inputmode="url" autocapitalize="off" />
+      <label class="small muted" for="rtp">Topic (hetzelfde als in de ntfy-app op je iPhone)</label>
+      <input id="rtp" class="field" bind:value={remTopic} placeholder="journey" autocapitalize="off" />
+      <label class="small muted" for="rtk">Toegangstoken (alleen als je ntfy een login heeft)</label>
+      <input id="rtk" class="field" bind:value={remToken} type="password" placeholder="tk_…" autocomplete="off" />
+      <div class="two">
+        <button class="btn primary" onclick={saveRem} disabled={remBusy}>Opslaan</button>
+        <button class="btn" onclick={testRem} disabled={remBusy || !remUrl || !remTopic}>Test</button>
+      </div>
+    {/if}
+    {#if remMsg}<p class="small {remOk ? 'up' : 'down'}">{remMsg}</p>{/if}
   </div>
 
   <div class="card stack">
@@ -166,6 +264,23 @@
   }
   summary {
     cursor: pointer;
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    min-height: 40px;
+  }
+  .toggle input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
   details[open] summary {
     margin-bottom: 8px;

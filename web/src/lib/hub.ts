@@ -33,11 +33,26 @@ interface ItemRec {
   last_completed_date: string;
   streak_count: number;
   total_xp_earned: number;
+  linked_trophy: string;
+  step_order: number;
+}
+
+/** Een grote trofee met de treden (einddoelen) die ernaartoe leiden. */
+export interface Trophy {
+  id: string;
+  text: string;
+  done: number;
+  total: number;
+  /** Eerstvolgende trede die nog open staat. */
+  next: string;
 }
 
 export interface JourneyToday {
   goals: Goal[];
   totalXp: number;
+  trophies: Trophy[];
+  /** Open einddoelen zonder trofee (als er geen trofeeën zijn). */
+  openEndGoals: string[];
 }
 
 export async function journeyToday(): Promise<JourneyToday> {
@@ -55,7 +70,87 @@ export async function journeyToday(): Promise<JourneyToday> {
       const alive = i.last_completed_date === today || i.last_completed_date === yesterday;
       return { id: i.id, text: i.text, category: i.category, doneToday, streak: alive ? i.streak_count || 0 : 0 };
     });
-  return { goals, totalXp: items.reduce((s, i) => s + (i.total_xp_earned || 0), 0) };
+  const trophies = items
+    .filter((i) => i.type === 'trofee' && !i.completed)
+    .map((t) => {
+      const steps = items.filter((i) => i.linked_trophy === t.id).sort((a, b) => (a.step_order || 0) - (b.step_order || 0));
+      return {
+        id: t.id,
+        text: t.text,
+        done: steps.filter((s) => s.completed).length,
+        total: steps.length,
+        next: steps.find((s) => !s.completed)?.text ?? '',
+      };
+    });
+  const openEndGoals = items.filter((i) => i.type === 'einddoel' && !i.completed && !i.linked_trophy).map((i) => i.text);
+  return { goals, totalXp: items.reduce((s, i) => s + (i.total_xp_earned || 0), 0), trophies, openEndGoals };
+}
+
+// ---- groot doel en dagvraag (journey's FocusBar, in journey_state) ----
+
+export interface DailyFocus {
+  /** Lokale datum, zoals journey's FocusBar hem opslaat. */
+  date: string;
+  text: string;
+  goalId?: string;
+}
+
+export interface Focus {
+  northStar: string;
+  today: DailyFocus | null;
+}
+
+async function journeyState() {
+  const list = await pb.collection('journey_state').getList<{ id: string; data: Record<string, unknown> | null }>(1, 1, {
+    filter: pb.filter('owner = {:u}', { u: userId() }),
+  });
+  return list.items[0] ?? null;
+}
+
+export async function journeyFocus(localDate: string): Promise<Focus | null> {
+  const rec = await journeyState();
+  if (!rec) return null;
+  const data = rec.data ?? {};
+  const f = data.dailyFocus as DailyFocus | undefined;
+  return {
+    northStar: String(data.northStar ?? ''),
+    today: f && f.date === localDate && String(f.text ?? '').trim() ? f : null,
+  };
+}
+
+/** Beantwoord de dagvraag. Leest eerst de laatste stand, zodat de rest van journey's data blijft staan. */
+export async function saveDailyFocus(localDate: string, text: string): Promise<void> {
+  const rec = await journeyState();
+  if (!rec) throw new Error('Geen journey-data gevonden');
+  const data = { ...(rec.data ?? {}), dailyFocus: { date: localDate, text: text.trim() } };
+  await pb.collection('journey_state').update(rec.id, { data });
+}
+
+// ---- avondherinnering (ntfy) ----
+
+export interface Reminder {
+  id: string;
+  user: string;
+  enabled: boolean;
+  time: string;
+  ntfy_url: string;
+  topic: string;
+  token: string;
+  app_url: string;
+}
+
+export async function getReminder(): Promise<Reminder | null> {
+  const list = await pb.collection('reminders').getList<Reminder>(1, 1, { filter: pb.filter('user = {:u}', { u: userId() }) });
+  return list.items[0] ?? null;
+}
+
+export async function saveReminder(r: Omit<Reminder, 'id' | 'user'>, id?: string): Promise<Reminder> {
+  const body = { ...r, user: userId() };
+  return id ? pb.collection('reminders').update<Reminder>(id, body) : pb.collection('reminders').create<Reminder>(body);
+}
+
+export async function testReminder(): Promise<{ open: string[] }> {
+  return pb.send('/api/journey/reminder-test', { method: 'POST' });
 }
 
 /** Af- of aanvinken; xp.pb.js op de server rekent XP en reeks. */
