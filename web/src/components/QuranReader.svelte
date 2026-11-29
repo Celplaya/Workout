@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { markStale } from './Embed.svelte';
   import { save, store } from '../lib/data.svelte';
   import { tickGoalByName } from '../lib/hub';
   import { stableId } from '../lib/id';
@@ -63,7 +62,6 @@
     else if (next.ayah === 1) showToast(`${finishedName} uit`);
     try {
       if ((await tickGoalByName(GOAL)) === 'ticked') {
-        markStale('journey');
         showToast(`"${GOAL}" afgevinkt in Journey`);
       }
     } catch {

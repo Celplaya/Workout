@@ -1,6 +1,5 @@
 <script lang="ts">
   import JourneyNav from '../components/JourneyNav.svelte';
-  import { markStale } from '../components/Embed.svelte';
   import { remove, save, store } from '../lib/data.svelte';
   import { DIFFICULTY_META, TYPE_META, previewXp } from '../lib/goals';
   import { newId } from '../lib/id';
@@ -93,7 +92,6 @@
       });
       showToast('Doel toegevoegd');
     }
-    markStale('journey');
     reset();
   }
 
@@ -104,7 +102,6 @@
     for (const s of store.items.filter((i) => i.linked_trophy === it.id)) await save('items', { ...s, linked_trophy: '', step_order: 0 });
     await remove('items', it.id);
     if (editing?.id === it.id) reset();
-    markStale('journey');
   }
 
   // ---- categorieën ----
@@ -119,7 +116,6 @@
     catName = '';
     catIcon = '⭐';
     editCat = null;
-    markStale('journey');
   }
 
   async function delCategory(c: Category) {
@@ -129,7 +125,6 @@
     }
     if (!confirm(`Categorie "${c.name}" verwijderen?`)) return;
     await remove('categories', c.id);
-    markStale('journey');
   }
 
   const order = (t: ItemType) => TYPES.indexOf(t);

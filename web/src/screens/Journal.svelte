@@ -1,0 +1,508 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import Character from '../components/Character.svelte';
+  import JourneyNav from '../components/JourneyNav.svelte';
+  import NamazStrip from '../components/NamazStrip.svelte';
+  import { addDays, isoDate, parseDate } from '../lib/dates';
+  import { store } from '../lib/data.svelte';
+  import { STAGE_LABELS, levelFromXp, stageFromLevel, totalXp, xpByCategory } from '../lib/goals';
+  import { focusFrom, saveDailyFocus, saveNorthStar, updateJourneyData } from '../lib/hub';
+  import {
+    DAILY_GOAL_XP,
+    MAX_DAILY_GOALS,
+    MOODS,
+    countWords,
+    dailyGoalsFor,
+    longDateNl,
+    promptFor,
+    realEntries,
+    shortDateNl,
+    withEntry,
+    writingStreak,
+    type JournalEntry,
+    type Mood,
+  } from '../lib/journal';
+  import { clock } from '../lib/timers.svelte';
+
+  // Journey → Dagboek, native. Zelfde data als de oude app (journey_state).
+
+  let mode = $state<'write' | 'entries' | 'insights'>('write');
+
+  const minute = $derived(Math.floor(clock.now / 60000));
+  const today = $derived(isoDate(new Date(minute * 60000)));
+
+  const rec = $derived(store.journey_state[0] ?? null);
+  const data = $derived(rec?.data ?? {});
+  const entries = $derived(realEntries(data));
+  const focus = $derived(focusFrom(rec, today));
+
+  // ---- schrijven (automatisch opslaan na 1 s stilte) ----
+  const todayEntry = $derived(entries.find((e) => e.date === today));
+  let title = $state('');
+  let content = $state('');
+  let mood = $state<Mood>('😊');
+  let loadedFor = '';
+  let saveState = $state<'' | 'busy' | 'saved'>('');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  // Vul het formulier één keer per dag uit de opgeslagen tekst (ook na een pull).
+  $effect(() => {
+    if (loadedFor === today) return;
+    // Nog niet opgehaald: wachten, tenzij je al aan het typen bent (dan nooit overschrijven).
+    if (!rec && !title && !content) return;
+    loadedFor = today;
+    if (title || content) return;
+    title = todayEntry?.title ?? '';
+    content = todayEntry?.content ?? '';
+    mood = todayEntry?.mood ?? '😊';
+  });
+
+  function changed() {
+    clearTimeout(timer);
+    saveState = 'busy';
+    timer = setTimeout(saveEntry, 1000);
+  }
+
+  async function saveEntry() {
+    clearTimeout(timer);
+    if (!title.trim() && !content.trim()) {
+      saveState = '';
+      return;
+    }
+    const date = today;
+    await updateJourneyData((d) => withEntry(d, { date, title, content, mood }));
+    saveState = 'saved';
+  }
+
+  function pickMood(m: Mood) {
+    mood = m;
+    changed();
+  }
+
+  onDestroy(() => {
+    if (saveState === 'busy') void saveEntry();
+  });
+
+  // ---- groot doel en dagvraag ----
+  let editingStar = $state(false);
+  let starDraft = $state('');
+  let focusDraft = $state('');
+
+  async function saveStar() {
+    await saveNorthStar(starDraft);
+    editingStar = false;
+  }
+  async function answerFocus() {
+    if (!focusDraft.trim()) return;
+    await saveDailyFocus(today, focusDraft);
+    focusDraft = '';
+  }
+
+  // ---- doelen van vandaag (vrije lijst, +10 XP per stuk) ----
+  const dailyGoals = $derived(dailyGoalsFor(data, today));
+  let goalDraft = $state('');
+
+  async function addGoal() {
+    const text = goalDraft.trim();
+    if (!text || dailyGoals.length >= MAX_DAILY_GOALS) return;
+    const date = today;
+    await updateJourneyData((d) => ({
+      ...d,
+      dailyGoalsDate: date,
+      dailyGoals: [...dailyGoalsFor(d, date), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text, done: false }],
+    }));
+    goalDraft = '';
+  }
+
+  async function toggleGoal(id: string) {
+    const date = today;
+    await updateJourneyData((d) => {
+      const goals = dailyGoalsFor(d, date);
+      const g = goals.find((x) => x.id === id);
+      if (!g) return d;
+      const done = !g.done;
+      return {
+        ...d,
+        dailyGoalsDate: date,
+        dailyGoals: goals.map((x) => (x.id === id ? { ...x, done } : x)),
+        dailyGoalXp: Math.max(0, (d.dailyGoalXp ?? 0) + (done ? DAILY_GOAL_XP : -DAILY_GOAL_XP)),
+      };
+    });
+  }
+
+  async function removeGoal(id: string) {
+    const date = today;
+    await updateJourneyData((d) => {
+      const goals = dailyGoalsFor(d, date);
+      const g = goals.find((x) => x.id === id);
+      return {
+        ...d,
+        dailyGoalsDate: date,
+        dailyGoals: goals.filter((x) => x.id !== id),
+        dailyGoalXp: Math.max(0, (d.dailyGoalXp ?? 0) - (g?.done ? DAILY_GOAL_XP : 0)),
+      };
+    });
+  }
+
+  // ---- terugkijken ----
+  let openEntry = $state<string | null>(null);
+  const achievedOn = (date: string) => ({
+    dailies: store.items.filter((i) => i.type === 'dagelijks' && i.last_completed_date === date),
+    milestones: store.items.filter((i) => i.type !== 'dagelijks' && i.completed && i.completed_at.slice(0, 10) === date),
+  });
+
+  // ---- inzichten ----
+  const xp = $derived(totalXp(store.items, focus?.legacyXp ?? 0));
+  const lvl = $derived(levelFromXp(xp));
+  const stage = $derived(stageFromLevel(lvl.level));
+  const streak = $derived(writingStreak(entries, today));
+  const totalWords = $derived(entries.reduce((s, e) => s + (e.wordCount || 0), 0));
+  const moodCounts = $derived(MOODS.map((m) => ({ ...m, count: entries.filter((e) => e.mood === m.emoji).length })));
+  const maxMood = $derived(Math.max(1, ...moodCounts.map((m) => m.count)));
+  const last14 = $derived(
+    Array.from({ length: 14 }, (_, i) => {
+      const d = isoDate(addDays(parseDate(today), i - 13));
+      return { date: d, entry: entries.find((e) => e.date === d), day: parseDate(d).toLocaleDateString('nl-NL', { weekday: 'narrow' }) };
+    }),
+  );
+  const catXp = $derived(xpByCategory(store.items));
+  const catRows = $derived(
+    store.categories.map((c) => ({ ...c, xp: catXp[c.id] ?? 0 })).filter((c) => c.xp > 0).sort((a, b) => b.xp - a.xp),
+  );
+  const maxCat = $derived(Math.max(1, ...catRows.map((c) => c.xp)));
+</script>
+
+<div class="page">
+  <JourneyNav />
+
+  <div class="segmented">
+    <button class:on={mode === 'write'} onclick={() => (mode = 'write')}>Schrijven</button>
+    <button class:on={mode === 'entries'} onclick={() => (mode = 'entries')}>Terugkijken</button>
+    <button class:on={mode === 'insights'} onclick={() => (mode = 'insights')}>Inzichten</button>
+  </div>
+
+  {#if mode === 'write'}
+    <NamazStrip />
+
+    <section class="card stack north">
+      {#if editingStar || !focus?.northStar}
+        <label class="small muted" for="star">Waar doe je het allemaal voor?</label>
+        <div class="row-input">
+          <input id="star" class="field" bind:value={starDraft} placeholder="Bijv. huis, M3, weg bij AH" onkeydown={(e) => e.key === 'Enter' && saveStar()} />
+          <button class="btn primary fit" onclick={saveStar} disabled={!starDraft.trim()}>Opslaan</button>
+        </div>
+      {:else}
+        <button class="star" onclick={() => { starDraft = focus?.northStar ?? ''; editingStar = true; }}>🎯 {focus.northStar}</button>
+      {/if}
+      {#if focus?.today}
+        <span class="small muted">Vandaag doe je: <b class="text">{focus.today.text}</b></span>
+      {:else}
+        <label class="ask" for="fq">Wat doe je vandaag voor je doel?</label>
+        <div class="row-input">
+          <input id="fq" class="field" bind:value={focusDraft} placeholder="Eén concreet ding…" onkeydown={(e) => e.key === 'Enter' && answerFocus()} />
+          <button class="btn primary fit" onclick={answerFocus} disabled={!focusDraft.trim()}>Vastleggen</button>
+        </div>
+      {/if}
+    </section>
+
+    <section class="card stack">
+      <div class="spread">
+        <span class="eyebrow">{longDateNl(today)}</span>
+        <span class="small muted num">{countWords(content)} woorden{saveState === 'busy' ? ' · opslaan…' : saveState === 'saved' ? ' · opgeslagen ✓' : ''}</span>
+      </div>
+      <div class="moods">
+        {#each MOODS as m (m.emoji)}
+          <button class="mood" class:on={mood === m.emoji} onclick={() => pickMood(m.emoji)} title={m.label}>
+            <span class="emoji">{m.emoji}</span><span class="small">{m.label}</span>
+          </button>
+        {/each}
+      </div>
+      <input class="field title" bind:value={title} oninput={changed} placeholder="Titel (optioneel)" />
+      <textarea class="field writing" bind:value={content} oninput={changed} placeholder={promptFor(today)} rows="10"></textarea>
+    </section>
+
+    <section class="card stack">
+      <div class="spread">
+        <span class="eyebrow">Doelen van vandaag</span>
+        <span class="small muted">+{DAILY_GOAL_XP} XP per stuk · max {MAX_DAILY_GOALS}</span>
+      </div>
+      {#each dailyGoals as g (g.id)}
+        <div class="dgoal" class:done={g.done}>
+          <button class="check" onclick={() => toggleGoal(g.id)} aria-label={g.text}>{g.done ? '✓' : ''}</button>
+          <span class="text">{g.text}</span>
+          <button class="x" onclick={() => removeGoal(g.id)} aria-label="Verwijderen">×</button>
+        </div>
+      {/each}
+      {#if dailyGoals.length < MAX_DAILY_GOALS}
+        <div class="row-input">
+          <input class="field" bind:value={goalDraft} placeholder="Wat wil je vandaag af hebben?" onkeydown={(e) => e.key === 'Enter' && addGoal()} />
+          <button class="btn fit" onclick={addGoal} disabled={!goalDraft.trim()}>+</button>
+        </div>
+      {/if}
+    </section>
+  {:else if mode === 'entries'}
+    {#each entries as e (e.id)}
+      {@const open = openEntry === e.id}
+      <section class="card stack entry">
+        <button class="entry-head" onclick={() => (openEntry = open ? null : e.id)}>
+          <span class="emoji">{e.mood}</span>
+          <span class="grow">
+            <span class="small muted">{shortDateNl(e.date)}</span>
+            <span class="e-title">{e.title}</span>
+          </span>
+          <span class="small muted num">{e.wordCount} w</span>
+        </button>
+        {#if open}
+          <p class="e-content">{e.content}</p>
+          {@const a = achievedOn(e.date)}
+          {#if a.dailies.length || a.milestones.length}
+            <div class="achieved small muted">
+              {#each a.milestones as m (m.id)}<span class="chip accent">🏆 {m.text}</span>{/each}
+              {#each a.dailies as d (d.id)}<span class="chip">✓ {d.text}</span>{/each}
+            </div>
+          {/if}
+        {/if}
+      </section>
+    {:else}
+      <div class="card empty">Nog niks geschreven. Begin bij Schrijven.</div>
+    {/each}
+  {:else}
+    <section class="card hero">
+      <Character {stage} size={88} />
+      <div class="stack grow">
+        <span class="eyebrow">{STAGE_LABELS[stage]}</span>
+        <span class="big num">Level {lvl.level}</span>
+        <span class="small muted num">{xp.toLocaleString('nl-NL')} XP · {streak} {streak === 1 ? 'dag' : 'dagen'} op rij geschreven</span>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="card stat"><span class="big num">{entries.length}</span><span class="eyebrow">Stukjes</span></div>
+      <div class="card stat"><span class="big num">{streak}</span><span class="eyebrow">Reeks</span></div>
+      <div class="card stat"><span class="big num">{totalWords.toLocaleString('nl-NL')}</span><span class="eyebrow">Woorden</span></div>
+      <div class="card stat">
+        <span class="big num">{entries.length ? Math.round(totalWords / entries.length) : 0}</span><span class="eyebrow">Gem. woorden</span>
+      </div>
+    </div>
+
+    <section class="card stack">
+      <span class="eyebrow">Laatste 14 dagen</span>
+      <div class="days">
+        {#each last14 as d (d.date)}
+          <div class="day" class:has={!!d.entry} title={shortDateNl(d.date)}>
+            <span class="d-mood">{d.entry?.mood ?? '·'}</span>
+            <span class="d-name">{d.day}</span>
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <section class="card stack">
+      <span class="eyebrow">Stemming</span>
+      {#each moodCounts as m (m.emoji)}
+        <div class="hrow">
+          <span class="h-label">{m.emoji} {m.label}</span>
+          <div class="bar grow"><span style:width={(m.count / maxMood) * 100 + '%'}></span></div>
+          <span class="small muted num">{m.count}</span>
+        </div>
+      {/each}
+    </section>
+
+    {#if catRows.length}
+      <section class="card stack">
+        <span class="eyebrow">XP per categorie</span>
+        {#each catRows as c (c.id)}
+          <div class="hrow">
+            <span class="h-label">{c.icon} {c.name}</span>
+            <div class="bar grow"><span style:width={(c.xp / maxCat) * 100 + '%'}></span></div>
+            <span class="small muted num">{c.xp.toLocaleString('nl-NL')}</span>
+          </div>
+        {/each}
+      </section>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .segmented button {
+    font-size: 15px;
+  }
+  .north {
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .star {
+    text-align: left;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .ask {
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .text {
+    color: var(--text);
+  }
+  .row-input {
+    display: flex;
+    gap: 8px;
+  }
+  .fit {
+    width: auto;
+    flex: none;
+    min-height: 50px;
+  }
+  .moods {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .mood {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 0;
+    border-radius: 12px;
+    color: var(--muted);
+  }
+  .mood .small {
+    font-size: 11px;
+  }
+  .mood.on {
+    background: var(--surface-2);
+    color: var(--text);
+    outline: 1.5px solid var(--accent);
+  }
+  .emoji {
+    font-size: 22px;
+  }
+  .title {
+    font-weight: 700;
+  }
+  .writing {
+    min-height: 220px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .dgoal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .dgoal .text {
+    flex: 1;
+  }
+  .dgoal.done .text {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .check {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: 2px solid var(--line);
+    flex: none;
+    font-weight: 800;
+    color: var(--accent-ink);
+  }
+  .dgoal.done .check {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .x {
+    color: var(--muted);
+    font-size: 18px;
+    padding: 0 4px;
+  }
+  .entry-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .e-title {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .e-content {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+  }
+  .achieved {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hero {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .big {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .days {
+    display: grid;
+    grid-template-columns: repeat(14, 1fr);
+    gap: 2px;
+  }
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--muted);
+  }
+  .d-mood {
+    font-size: 16px;
+  }
+  .d-name {
+    font-size: 11px;
+  }
+  .hrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .h-label {
+    width: 42%;
+    flex: none;
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+</style>

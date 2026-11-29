@@ -22,8 +22,8 @@
   import Home from './screens/Home.svelte';
   import Learn from './screens/Learn.svelte';
   import Goals from './screens/Goals.svelte';
+  import Journal from './screens/Journal.svelte';
   import GoalsManage from './screens/GoalsManage.svelte';
-  import JourneyNav from './components/JourneyNav.svelte';
   import Embed from './components/Embed.svelte';
   import { store } from './lib/data.svelte';
   import { pb } from './lib/pb';
@@ -56,8 +56,8 @@
   const param = $derived(route.params[0] ?? '');
   const activeId = $derived(store.active?.id ?? '');
   const inSession = $derived(route.name === 'session' && !!activeId);
-  // Journey → Dagboek is (nog) de oude journey-app; Woorden is Wortschatz.
-  const embedded = $derived(route.name === 'journal' ? 'journey' : route.name === 'words' ? 'words' : null);
+  // Woorden is (nog) Wortschatz, ingebed.
+  const embedded = $derived(route.name === 'words' ? 'words' : null);
 </script>
 
 {#if !authed}
@@ -104,7 +104,7 @@
   {:else if route.name === 'goals-manage'}
     <GoalsManage />
   {:else if route.name === 'journal'}
-    <div class="journal-nav"><JourneyNav /></div>
+    <Journal />
   {:else if embedded}
     <!-- journey / Woorden: zie Embed hieronder -->
   {:else}
@@ -117,18 +117,3 @@
 {/if}
 <InfoSheet />
 <Toast />
-
-<style>
-  /* Subtabs boven de ingebedde oude journey (Dagboek). */
-  .journal-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    top: 0;
-    z-index: 7;
-    padding: calc(var(--safe-top) + 8px) 16px 8px;
-    background: var(--bg);
-    max-width: 560px;
-    margin: 0 auto;
-  }
-</style>

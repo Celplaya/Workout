@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import SyncDot from '../components/SyncDot.svelte';
-  import { markStale } from '../components/Embed.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import { effectiveStreak, isDoneToday, isTrophyUnlocked, toggledLocally, totalXp as sumXp } from '../lib/goals';
-  import { addRestDays, journeyFocus, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
+  import { addRestDays, focusFrom, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -35,7 +34,7 @@
   let wordsLoaded = $state(false);
 
   // ---- groot doel en dagvraag ----
-  let focus = $state<Focus | null>(null);
+  const focus = $derived<Focus | null>(focusFrom(store.journey_state[0] ?? null, date));
   let focusDraft = $state('');
   let savingFocus = $state(false);
   let editingFocus = $state(false);
@@ -47,8 +46,6 @@
     savingFocus = true;
     try {
       await saveDailyFocus(date, text);
-      markStale('journey');
-      focus = await journeyFocus(date);
       editingFocus = false;
     } catch {
       journeyError = 'Opslaan lukte niet (offline?).';
@@ -100,15 +97,10 @@
       /* collectie nog niet aangemaakt of offline */
     }
     try {
-      focus = await journeyFocus(date);
-    } catch {
-      /* offline */
-    }
-    try {
       words = await wordsToday();
       // Minimum gehaald: meteen "Duits oefenen" afvinken (het Garmin-script doet
       // dit ook, maar maar één keer per uur).
-      if (words && words.german >= WORDS_MIN && (await tickGoalByName(LANGUAGE_GOAL)) === 'ticked') markStale('journey');
+      if (words && words.german >= WORDS_MIN) await tickGoalByName(LANGUAGE_GOAL);
     } catch {
       /* offline: laat de vorige stand staan */
     }
@@ -126,7 +118,6 @@
     const item = store.items.find((i) => i.id === id);
     if (!item) return;
     await save('items', toggledLocally(item, !isDoneToday(item)));
-    markStale('journey');
   }
   const goalsDone = $derived(goals.filter((g) => g.doneToday).length);
 

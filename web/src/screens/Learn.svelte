@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { markStale } from '../components/Embed.svelte';
   import QuranReader from '../components/QuranReader.svelte';
   import { addDays, isoDate, longDate, parseDate } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
@@ -93,7 +92,6 @@
     try {
       const r = await tickGoalByName(goal);
       if (r === 'ticked') {
-        markStale('journey');
         showToast(`"${goal}" afgevinkt in Journey`);
       } else if (r === 'missing') {
         showToast(`Tip: maak in Journey een dagelijks doel "${goal}" voor XP`, '', 5000);

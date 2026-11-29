@@ -199,6 +199,13 @@ export interface Item {
   track_label: string;
 }
 
+/** journey's eigen data (dagboek, groot doel, dagvraag), één record per gebruiker. */
+export interface JourneyState {
+  id: string;
+  owner: string;
+  data: import('./journal').JourneyData | null;
+}
+
 /** Velden die alleen de server zet: nooit vanuit de app meesturen. */
 export const SERVER_FIELDS: Partial<Record<CollectionName, string[]>> = {
   items: ['xp_value', 'total_xp_earned', 'streak_count', 'last_completed_date', 'completed_at'],
@@ -219,6 +226,7 @@ export interface Collections {
   quran_progress: QuranProgress;
   categories: Category;
   items: Item;
+  journey_state: JourneyState;
 }
 
 export type CollectionName = keyof Collections;
@@ -238,6 +246,7 @@ export const COLLECTIONS: CollectionName[] = [
   'quran_progress',
   'categories',
   'items',
+  'journey_state',
 ];
 
 /** Collections the server may not have yet (migration pending): pulling them may 404. */

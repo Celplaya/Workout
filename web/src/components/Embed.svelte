@@ -4,9 +4,9 @@
   // niet terug naar het begin valt. Na een wijziging elders (bijv. een doel
   // afgevinkt op Vandaag) laadt de app opnieuw zodra je de tab opent.
 
-  export type EmbedName = 'journey' | 'words';
+  export type EmbedName = 'words';
 
-  export const embed = $state({ stale: { journey: false, words: false } as Record<EmbedName, boolean> });
+  export const embed = $state({ stale: { words: false } as Record<EmbedName, boolean> });
 
   export function markStale(name: EmbedName) {
     embed.stale[name] = true;
@@ -17,11 +17,10 @@
   let { show }: { show: EmbedName | null } = $props();
 
   const APPS: Record<EmbedName, { src: string; title: string; bg: string }> = {
-    journey: { src: '/journey/', title: 'journey', bg: '#0e0f11' },
     words: { src: '/words/', title: 'Wortschatz', bg: '#0e0f11' },
   };
 
-  const visited = $state<Record<EmbedName, boolean>>({ journey: false, words: false });
+  const visited = $state<Record<EmbedName, boolean>>({ words: false });
   const frames: Partial<Record<EmbedName, HTMLIFrameElement>> = {};
 
   $effect(() => {
@@ -42,7 +41,7 @@
 
 {#each Object.entries(APPS) as [name, app] (name)}
   {#if visited[name as EmbedName]}
-    <div class="embed" class:on={show === name} style:background={app.bg} style:--embed-top={name === 'journey' ? '56px' : '0px'}>
+    <div class="embed" class:on={show === name} style:background={app.bg}>
       <iframe bind:this={frames[name as EmbedName]} src={app.src} title={app.title}></iframe>
     </div>
   {/if}
@@ -55,8 +54,7 @@
     right: 0;
     top: 0;
     bottom: calc(var(--tab-h) + var(--safe-bottom));
-    /* Ruimte voor de Journey-subtabs bovenaan (Dagboek). */
-    padding-top: calc(var(--safe-top) + var(--embed-top, 0px));
+    padding-top: var(--safe-top);
     display: none;
     z-index: 5;
   }

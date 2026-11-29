@@ -9,6 +9,9 @@
 import { addDays, isoDate } from './dates';
 import { save, store } from './data.svelte';
 import { isDoneToday, toggledLocally } from './goals';
+import { newId } from './id';
+import type { DailyFocus, JourneyData } from './journal';
+import type { JourneyState } from './types';
 import { pb, userId } from './pb';
 
 export const localToday = () => isoDate(new Date());
@@ -79,34 +82,23 @@ export async function removeRestDay(id: string): Promise<void> {
   await pb.collection('rest_days').delete(id);
 }
 
-// ---- groot doel en dagvraag (journey's FocusBar, in journey_state) ----
-
-export interface DailyFocus {
-  /** Lokale datum, zoals journey's FocusBar hem opslaat. */
-  date: string;
-  text: string;
-  goalId?: string;
-}
+// ---- groot doel en dagvraag (journey_state, via de offline-opslag) ----
 
 export interface Focus {
   northStar: string;
   today: DailyFocus | null;
-  /** XP van de oude "doelen van vandaag" in journey (telt mee voor je level). */
+  /** XP van de "doelen van vandaag" uit het dagboek (telt mee voor je level). */
   legacyXp: number;
 }
 
-async function journeyState() {
-  const list = await pb.collection('journey_state').getList<{ id: string; data: Record<string, unknown> | null }>(1, 1, {
-    filter: pb.filter('owner = {:u}', { u: userId() }),
-  });
-  return list.items[0] ?? null;
+export function journeyRecord(): JourneyState | null {
+  return store.journey_state[0] ?? null;
 }
 
-export async function journeyFocus(localDate: string): Promise<Focus | null> {
-  const rec = await journeyState();
+export function focusFrom(rec: JourneyState | null, localDate: string): Focus | null {
   if (!rec) return null;
   const data = rec.data ?? {};
-  const f = data.dailyFocus as DailyFocus | undefined;
+  const f = data.dailyFocus;
   return {
     northStar: String(data.northStar ?? ''),
     today: f && f.date === localDate && String(f.text ?? '').trim() ? f : null,
@@ -114,12 +106,19 @@ export async function journeyFocus(localDate: string): Promise<Focus | null> {
   };
 }
 
-/** Beantwoord de dagvraag. Leest eerst de laatste stand, zodat de rest van journey's data blijft staan. */
+/** Wijzig journey's data; maakt het record aan als het nog niet bestaat. */
+export async function updateJourneyData(fn: (d: JourneyData) => JourneyData): Promise<void> {
+  const rec = journeyRecord();
+  const data = fn({ ...(rec?.data ?? {}) });
+  await save('journey_state', rec ? { ...rec, data } : { id: newId(), owner: userId(), data });
+}
+
 export async function saveDailyFocus(localDate: string, text: string): Promise<void> {
-  const rec = await journeyState();
-  if (!rec) throw new Error('Geen journey-data gevonden');
-  const data = { ...(rec.data ?? {}), dailyFocus: { date: localDate, text: text.trim() } };
-  await pb.collection('journey_state').update(rec.id, { data });
+  await updateJourneyData((d) => ({ ...d, dailyFocus: { date: localDate, text: text.trim() } }));
+}
+
+export async function saveNorthStar(text: string): Promise<void> {
+  await updateJourneyData((d) => ({ ...d, northStar: text.trim() || undefined }));
 }
 
 // ---- avondherinnering (ntfy) ----

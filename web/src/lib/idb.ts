@@ -7,7 +7,7 @@ import { COLLECTIONS, type CollectionName, type OutboxOp } from './types';
 let dbp: Promise<IDBPDatabase> | null = null;
 
 function db(): Promise<IDBPDatabase> {
-  dbp ??= openDB('workout', 7, {
+  dbp ??= openDB('workout', 8, {
     upgrade(d) {
       // Create whatever is missing, so new collections get a store on upgrade.
       for (const c of COLLECTIONS) if (!d.objectStoreNames.contains(c)) d.createObjectStore(c, { keyPath: 'id' });

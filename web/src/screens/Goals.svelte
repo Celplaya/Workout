@@ -1,7 +1,6 @@
 <script lang="ts">
   import Character from '../components/Character.svelte';
   import JourneyNav from '../components/JourneyNav.svelte';
-  import { markStale } from '../components/Embed.svelte';
   import { isoDate } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import {
@@ -17,7 +16,7 @@
     trackFor,
     xpByCategory,
   } from '../lib/goals';
-  import { journeyFocus } from '../lib/hub';
+  import { focusFrom, journeyRecord } from '../lib/hub';
   import { clock } from '../lib/timers.svelte';
   import type { Item } from '../lib/types';
 
@@ -26,10 +25,7 @@
   const minute = $derived(Math.floor(clock.now / 60000));
   const now = $derived(new Date(minute * 60000));
 
-  let legacyXp = $state(0);
-  journeyFocus(isoDate(new Date()))
-    .then((f) => (legacyXp = f?.legacyXp ?? 0))
-    .catch(() => {});
+  const legacyXp = $derived(focusFrom(store.journey_state[0] ?? journeyRecord(), isoDate(now))?.legacyXp ?? 0);
 
   const items = $derived(store.items);
   const xp = $derived(totalXp(items, legacyXp));
@@ -60,12 +56,10 @@
   async function toggle(item: Item) {
     if (item.type === 'trofee') return; // trofeeën ontgrendelen vanzelf
     await save('items', toggledLocally(item, !isDoneToday(item, now)));
-    markStale('journey');
   }
 
   async function count(item: Item, delta: 1 | -1) {
     await save('items', countedLocally(item, delta));
-    markStale('journey');
   }
 </script>
 

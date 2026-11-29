@@ -216,7 +216,6 @@
       importMsg = 'Overgezet — ' + parts.join(' · ');
       importOk = true;
       jPass = wPass = '';
-      markStale('journey');
       markStale('words');
     } catch (e) {
       const err = e as { response?: { message?: string }; message?: string };
@@ -295,6 +294,10 @@
     <input id="goal" class="field" bind:value={goal} placeholder={DEFAULT_GOAL} onchange={() => setGoal(goal)} />
     <span class="small muted">Maak in Journey een dagelijks doel met precies deze naam.</span>
   </div>
+
+  <a class="card row-link" href="/journey/">
+    <span>Oude journey-app (reserve)<br /><span class="small muted">Alleen als er in Journey iets mist. Niet tegelijk gebruiken.</span></span><span class="muted">›</span>
+  </a>
 
   <a class="card row-link" href="#/plan">
     <span>Trainingsplan</span><span class="muted">›</span>
