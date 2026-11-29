@@ -7,7 +7,6 @@
   import { DEFAULT_GOAL, getGoal, setGoal } from '../lib/learn';
   import { addRestDays, getReminder, importOldApps, removeRestDay, restDays, saveReminder, testReminder, type Reminder, type RestDay } from '../lib/hub';
   import { addDays, isoDate, parseDate, shortDate } from '../lib/dates';
-  import { markStale } from '../components/Embed.svelte';
 
   let { needRefresh = false, onupdate }: { needRefresh?: boolean; onupdate?: () => void } = $props();
 
@@ -216,7 +215,6 @@
       importMsg = 'Overgezet — ' + parts.join(' · ');
       importOk = true;
       jPass = wPass = '';
-      markStale('words');
     } catch (e) {
       const err = e as { response?: { message?: string }; message?: string };
       importMsg = 'Mislukt: ' + (err.response?.message || err.message || 'onbekende fout');
@@ -297,6 +295,10 @@
 
   <a class="card row-link" href="/journey/">
     <span>Oude journey-app (reserve)<br /><span class="small muted">Alleen als er in Journey iets mist. Niet tegelijk gebruiken.</span></span><span class="muted">›</span>
+  </a>
+
+  <a class="card row-link" href="/words/">
+    <span>Oude Wortschatz (reserve)<br /><span class="small muted">Met het pad, de badges en de grammaticagids. Niet tegelijk gebruiken.</span></span><span class="muted">›</span>
   </a>
 
   <a class="card row-link" href="#/plan">

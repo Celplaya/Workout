@@ -206,6 +206,13 @@ export interface JourneyState {
   data: import('./journal').JourneyData | null;
 }
 
+/** Wortschatz-voortgang (Woorden), één record per gebruiker. */
+export interface WordsStateRec {
+  id: string;
+  owner: string;
+  data: import('./words').WordsState | null;
+}
+
 /** Velden die alleen de server zet: nooit vanuit de app meesturen. */
 export const SERVER_FIELDS: Partial<Record<CollectionName, string[]>> = {
   items: ['xp_value', 'total_xp_earned', 'streak_count', 'last_completed_date', 'completed_at'],
@@ -227,6 +234,7 @@ export interface Collections {
   categories: Category;
   items: Item;
   journey_state: JourneyState;
+  words_state: WordsStateRec;
 }
 
 export type CollectionName = keyof Collections;
@@ -247,6 +255,7 @@ export const COLLECTIONS: CollectionName[] = [
   'categories',
   'items',
   'journey_state',
+  'words_state',
 ];
 
 /** Collections the server may not have yet (migration pending): pulling them may 404. */

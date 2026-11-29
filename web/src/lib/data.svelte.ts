@@ -14,6 +14,7 @@ import {
   type Category,
   type Item,
   type JourneyState,
+  type WordsStateRec,
   type CollectionName,
   type Collections,
   type Day,
@@ -46,6 +47,7 @@ class Store {
   categories = $state.raw<Category[]>([]);
   items = $state.raw<Item[]>([]);
   journey_state = $state.raw<JourneyState[]>([]);
+  words_state = $state.raw<WordsStateRec[]>([]);
   loaded = $state(false);
 
   exerciseById = $derived(new Map(this.exercises.map((e) => [e.id, e])));

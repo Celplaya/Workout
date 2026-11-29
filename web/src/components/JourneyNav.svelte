@@ -1,7 +1,7 @@
 <script lang="ts">
   import { route } from '../lib/router.svelte';
 
-  // Subtabs van Journey. Dagboek is (nog) de oude journey-app, zie Embed.
+  // Subtabs van Journey.
   const items = [
     { path: 'journey', label: 'Doelen' },
     { path: 'journal', label: 'Dagboek' },

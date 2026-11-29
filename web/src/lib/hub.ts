@@ -12,6 +12,7 @@ import { isDoneToday, toggledLocally } from './goals';
 import { newId } from './id';
 import type { DailyFocus, JourneyData } from './journal';
 import type { JourneyState } from './types';
+import { germanToday, normalize } from './words';
 import { pb, userId } from './pb';
 
 export const localToday = () => isoDate(new Date());
@@ -179,16 +180,10 @@ export interface WordsToday {
 }
 
 export async function wordsToday(): Promise<WordsToday | null> {
-  const list = await pb.collection('words_state').getList<{ data: WordsData }>(1, 1, {
-    filter: pb.filter('owner = {:u}', { u: userId() }),
-  });
-  const data = list.items[0]?.data;
+  const data = store.words_state[0]?.data;
   if (!data) return null;
-  // Zelfde telling als deCountToday() in Wortschatz' app.js.
-  // Wortschatz telt sinds dec 2026 per lokale dag; daarvoor per UTC-dag.
-  const l = data.log?.[localToday()] ?? data.log?.[new Date().toISOString().slice(0, 10)] ?? {};
-  const german = l.de != null ? l.de : data.lang === 'de' ? l.rev || 0 : 0;
-  return { german, streak: data.streak || 0 };
+  const s = normalize(data);
+  return { german: germanToday(s), streak: s.streak || 0 };
 }
 
 // ---- overstap van de losse apps ----

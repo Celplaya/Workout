@@ -23,8 +23,8 @@
   import Learn from './screens/Learn.svelte';
   import Goals from './screens/Goals.svelte';
   import Journal from './screens/Journal.svelte';
+  import Words from './screens/Words.svelte';
   import GoalsManage from './screens/GoalsManage.svelte';
-  import Embed from './components/Embed.svelte';
   import { store } from './lib/data.svelte';
   import { pb } from './lib/pb';
   import { go, route } from './lib/router.svelte';
@@ -56,8 +56,7 @@
   const param = $derived(route.params[0] ?? '');
   const activeId = $derived(store.active?.id ?? '');
   const inSession = $derived(route.name === 'session' && !!activeId);
-  // Woorden is (nog) Wortschatz, ingebed.
-  const embedded = $derived(route.name === 'words' ? 'words' : null);
+  // Niets meer ingebed: journey en Wortschatz zijn nu helemaal native.
 </script>
 
 {#if !authed}
@@ -105,13 +104,12 @@
     <GoalsManage />
   {:else if route.name === 'journal'}
     <Journal />
-  {:else if embedded}
-    <!-- journey / Woorden: zie Embed hieronder -->
+  {:else if route.name === 'words'}
+    <Words />
   {:else}
     <Home />
   {/if}
 
-  <Embed show={inSession ? null : embedded} />
   {#if !inSession}<TabBar />{/if}
   <RestBar withTabs={!inSession} />
 {/if}
