@@ -32,7 +32,7 @@
 
 <form class="page no-tabs" onsubmit={submit}>
   <div style="height: 10vh"></div>
-  <h1>Workout</h1>
+  <h1>Journey</h1>
   <p class="muted">{relogin ? 'Je sessie is verlopen. Log opnieuw in om te synchroniseren — je lokale data blijft bewaard.' : 'Log in met je account.'}</p>
   <input class="field" type="email" autocomplete="username" placeholder="E-mail" bind:value={email} required />
   <input class="field" type="password" autocomplete="current-password" placeholder="Wachtwoord" bind:value={password} required />
