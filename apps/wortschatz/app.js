@@ -1,7 +1,9 @@
 /* ---------- state & storage ---------- */
 let S={lang:"de",decks:{},streak:0,lastDay:null,log:{},lvl:"Alles",typeMode:false};
 let memOnly=false;
-const today=()=>new Date().toISOString().slice(0,10);
+/* Lokale datum (was UTC: alles tussen 00:00 en 01:00/02:00 telde voor gisteren). */
+const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today=()=>localDate(new Date());
 async function load(){
   try{
     const raw=localStorage.getItem("wortschatz-v1");
@@ -106,7 +108,7 @@ function grade(i,g){
   S.log[d][S.lang]=(S.log[d][S.lang]||0)+1;
   save();
 }
-function yesterday(){const t=new Date();t.setDate(t.getDate()-1);return t.toISOString().slice(0,10)}
+function yesterday(){const t=new Date();t.setDate(t.getDate()-1);return localDate(t)}
 const inLvl=i=>S.lvl==="Alles"||curW()[i][1]===S.lvl;
 function dueIds(){const n=Date.now(),c=curCards();return curW().map((_,i)=>i).filter(i=>c[i]&&c[i].reps>0&&c[i].due<=n&&inLvl(i))}
 function newIds(){

@@ -4,16 +4,15 @@
 // XP die het had opgeleverd (nooit onder 0 per doel) en zijn reeks.
 // Laden binnen een callback: require(`${__hooks}/strict_lib.js`).
 //
-// Journey telt dagen in UTC (zie xp.pb.js), dus wij ook. Een doel dat pas op
-// of na de gemiste dag is aangemaakt, telt niet mee.
+// Dagen in Nederlandse tijd (time_lib.js). Een doel dat pas op of na de
+// gemiste dag is aangemaakt telt niet mee, en vrije dagen / schema-rustdagen
+// (voor "Training") ook niet (days_lib.js).
 
 // Eerste dag die meetelt: dagen vóór de invoering worden niet bestraft.
 const START = "2026-11-30";
 
-function utcDate(offsetDays) {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + (offsetDays || 0));
-  return d.toISOString().slice(0, 10);
+function localDate(offsetDays) {
+  return require(`${__hooks}/time_lib.js`).nl(offsetDays || 0).date;
 }
 
 function newId() {
@@ -22,9 +21,11 @@ function newId() {
 
 /** Controleert de dag `day` (standaard gisteren). Geeft het aantal nieuwe straffen terug. */
 function run(app, day) {
-  day = day || utcDate(-1);
+  day = day || localDate(-1);
   if (day < START) return 0;
-  const today = utcDate(0);
+  const today = localDate(0);
+  const days = require(`${__hooks}/days_lib.js`);
+  const offByUser = {};
   const db = app.unsafeWithoutHooks(); // anders rekent xp.pb.js alles opnieuw uit
   const items = app.findRecordsByFilter("items", "type = 'dagelijks'", "", 2000, 0);
   const penalties = db.findCollectionByNameOrId("penalties");
@@ -35,6 +36,9 @@ function run(app, day) {
     if (!created || created >= day) continue; // bestond die dag nog niet (helemaal)
     const last = it.getString("last_completed_date");
     if (last === day || last === today) continue; // gedaan
+    const owner = it.getString("owner");
+    offByUser[owner] = offByUser[owner] || days.offDays(app, owner);
+    if (offByUser[owner](day, it.getString("text"))) continue; // vrije dag of rustdag
 
     try {
       app.findFirstRecordByFilter("penalties", "item_id = {:i} && date = {:d}", { i: it.id, d: day });
@@ -52,7 +56,7 @@ function run(app, day) {
 
     const p = new Record(penalties);
     p.set("id", newId());
-    p.set("user", it.getString("owner"));
+    p.set("user", owner);
     p.set("date", day);
     p.set("item_id", it.id);
     p.set("text", it.getString("text"));
@@ -65,4 +69,4 @@ function run(app, day) {
   return count;
 }
 
-module.exports = { run, utcDate };
+module.exports = { run, localDate };

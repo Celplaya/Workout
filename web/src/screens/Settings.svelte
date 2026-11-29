@@ -5,7 +5,8 @@
   import { pb } from '../lib/pb';
   import { clearFailed, runSync, sync } from '../lib/sync.svelte';
   import { DEFAULT_GOAL, getGoal, setGoal } from '../lib/learn';
-  import { getReminder, importOldApps, saveReminder, testReminder, type Reminder } from '../lib/hub';
+  import { addRestDays, getReminder, importOldApps, removeRestDay, restDays, saveReminder, testReminder, type Reminder, type RestDay } from '../lib/hub';
+  import { addDays, isoDate, parseDate, shortDate } from '../lib/dates';
   import { markStale } from '../components/Embed.svelte';
 
   let { needRefresh = false, onupdate }: { needRefresh?: boolean; onupdate?: () => void } = $props();
@@ -95,18 +96,94 @@
     }
   }
 
-  async function testRem() {
+  async function testRem(week = false) {
     if (!(await saveRem())) return;
     remBusy = true;
     try {
-      const r = await testReminder();
-      remMsg = r.open.length ? `Testmelding verstuurd (${r.open.length} open).` : 'Testmelding verstuurd (alles af).';
+      const r = await testReminder(week);
+      const n = r.open?.length ?? 0;
+      remMsg = week ? 'Weekoverzicht verstuurd.' : n ? `Testmelding verstuurd (${n} open).` : 'Testmelding verstuurd (alles af).';
       remOk = true;
     } catch (e) {
       remMsg = 'Test mislukt: ' + errText(e);
       remOk = false;
     } finally {
       remBusy = false;
+    }
+  }
+
+  // ---- vrije dagen / vakantie ----
+  const today = isoDate(new Date());
+  let rests = $state<RestDay[]>([]);
+  let vacFrom = $state(today);
+  let vacTo = $state(today);
+  let vacMsg = $state('');
+  const loadRests = () =>
+    restDays(today)
+      .then((r) => (rests = r))
+      .catch(() => {});
+  loadRests();
+
+  async function planVacation() {
+    vacMsg = '';
+    if (!vacFrom || !vacTo || vacTo < vacFrom) {
+      vacMsg = 'Kies een geldige periode.';
+      return;
+    }
+    const dates: string[] = [];
+    for (let d = parseDate(vacFrom); isoDate(d) <= vacTo && dates.length < 60; d = addDays(d, 1)) dates.push(isoDate(d));
+    try {
+      await addRestDays(dates, 'vakantie');
+      vacMsg = `${dates.length} ${dates.length === 1 ? 'dag' : 'dagen'} vrij gepland.`;
+      await loadRests();
+    } catch {
+      vacMsg = 'Opslaan lukte niet (offline?).';
+    }
+  }
+
+  async function dropRest(id: string) {
+    try {
+      await removeRestDay(id);
+      await loadRests();
+    } catch {
+      vacMsg = 'Verwijderen lukte niet (offline?).';
+    }
+  }
+
+  // ---- wachtwoord ----
+  let pwOld = $state('');
+  let pwNew = $state('');
+  let pwNew2 = $state('');
+  let pwMsg = $state('');
+  let pwOk = $state(false);
+  let pwBusy = $state(false);
+
+  async function changePassword() {
+    pwMsg = '';
+    if (pwNew.length < 10) {
+      pwMsg = 'Kies minstens 10 tekens.';
+      pwOk = false;
+      return;
+    }
+    if (pwNew !== pwNew2) {
+      pwMsg = 'De twee nieuwe wachtwoorden zijn niet gelijk.';
+      pwOk = false;
+      return;
+    }
+    pwBusy = true;
+    const email = pb.authStore.record?.email ?? '';
+    try {
+      await pb.collection('users').update(pb.authStore.record!.id, { oldPassword: pwOld, password: pwNew, passwordConfirm: pwNew2 });
+      // Na een wachtwoordwijziging is de oude sessie ongeldig: meteen opnieuw inloggen.
+      await pb.collection('users').authWithPassword(email, pwNew);
+      pwOld = pwNew = pwNew2 = '';
+      pwMsg = 'Wachtwoord gewijzigd. Pas het ook aan in de Garmin-app (PB_PASSWORD), anders stopt het automatisch afvinken.';
+      pwOk = true;
+    } catch (e) {
+      pwMsg = 'Wijzigen mislukt: ' + errText(e);
+      pwOk = false;
+    } finally {
+      pwBusy = false;
     }
   }
 
@@ -185,10 +262,31 @@
       <input id="rtk" class="field" bind:value={remToken} type="password" placeholder="tk_…" autocomplete="off" />
       <div class="two">
         <button class="btn primary" onclick={saveRem} disabled={remBusy}>Opslaan</button>
-        <button class="btn" onclick={testRem} disabled={remBusy || !remUrl || !remTopic}>Test</button>
+        <button class="btn" onclick={() => testRem()} disabled={remBusy || !remUrl || !remTopic}>Test</button>
       </div>
+      <button class="btn ghost small" onclick={() => testRem(true)} disabled={remBusy || !remUrl || !remTopic}>
+        Weekoverzicht nu sturen (komt anders elke zondag)
+      </button>
     {/if}
     {#if remMsg}<p class="small {remOk ? 'up' : 'down'}">{remMsg}</p>{/if}
+  </div>
+
+  <div class="card stack">
+    <span class="eyebrow">Vrije dagen & vakantie</span>
+    <p class="small muted">Op een vrije dag kosten gemiste doelen niks, krijg je geen herinnering en lopen je reeksen door.</p>
+    <div class="two">
+      <label class="small muted">Van<input class="field" type="date" bind:value={vacFrom} min={today} /></label>
+      <label class="small muted">Tot en met<input class="field" type="date" bind:value={vacTo} min={vacFrom} /></label>
+    </div>
+    <button class="btn" onclick={planVacation}>Vrij plannen</button>
+    {#if vacMsg}<p class="small muted">{vacMsg}</p>{/if}
+    {#if rests.length}
+      <div class="rests">
+        {#each rests as r (r.id)}
+          <span class="chip">{shortDate(parseDate(r.date))} <button class="x" aria-label="Verwijderen" onclick={() => dropRest(r.id)}>×</button></span>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="card stack">
@@ -245,6 +343,18 @@
     {#if importMsg}<p class="small {importOk ? 'up' : 'down'}">{importMsg}</p>{/if}
   </details>
 
+  <details class="card stack">
+    <summary class="eyebrow">Wachtwoord wijzigen</summary>
+    <label class="small muted" for="pwo">Huidig wachtwoord</label>
+    <input id="pwo" class="field" type="password" bind:value={pwOld} autocomplete="current-password" />
+    <label class="small muted" for="pwn">Nieuw wachtwoord (minstens 10 tekens)</label>
+    <input id="pwn" class="field" type="password" bind:value={pwNew} autocomplete="new-password" />
+    <label class="small muted" for="pwn2">Nieuw wachtwoord nog een keer</label>
+    <input id="pwn2" class="field" type="password" bind:value={pwNew2} autocomplete="new-password" />
+    <button class="btn primary" onclick={changePassword} disabled={pwBusy || !pwOld || !pwNew}>Wijzigen</button>
+    {#if pwMsg}<p class="small {pwOk ? 'up' : 'down'}">{pwMsg}</p>{/if}
+  </details>
+
   <div class="card stack">
     <span class="eyebrow">Account</span>
     <span class="muted">{pb.authStore.record?.email}</span>
@@ -276,6 +386,21 @@
     width: 22px;
     height: 22px;
     accent-color: var(--accent);
+  }
+  .rests {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .x {
+    color: var(--muted);
+    font-size: 16px;
+    padding: 0 2px;
+  }
+  .two label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   .two {
     display: grid;

@@ -55,6 +55,11 @@
 //     un-completes the trofee again. This cascade runs after e.next() so
 //     it reads this record's just-saved state, not its pre-save state.
 
+// Dagen in Nederlandse tijd (time_lib.js), niet meer in UTC. Een reeks loopt
+// door over vrije dagen en, voor "Training", over rustdagen uit het schema
+// (days_lib.js). Elke afvinkactie komt ook in `completions` (historie voor het
+// weekoverzicht); terugdraaien haalt hem daar weer weg.
+
 onRecordCreate((e) => {
   const baseXp = { dagelijks: 5, einddoel: 200, trofee: 400 }[e.record.get("type")] || 0;
   const multiplier = { makkelijk: 1, gemiddeld: 2, moeilijk: 3 }[e.record.get("difficulty")] || 1;
@@ -67,7 +72,7 @@ onRecordCreate((e) => {
     e.record.set("completed_at", new DateTime());
     e.record.set("total_xp_earned", xpValue);
     if (e.record.get("type") === "dagelijks") {
-      e.record.set("last_completed_date", new Date().toISOString().slice(0, 10));
+      e.record.set("last_completed_date", require(`${__hooks}/time_lib.js`).nl(0).date);
       e.record.set("streak_count", 1);
     }
   } else {
@@ -86,6 +91,9 @@ onRecordUpdate((e) => {
   const original = e.record.original();
   const isCompleted = e.record.get("completed");
   const originalTotalXpEarned = original.get("total_xp_earned") || 0;
+  const time = require(`${__hooks}/time_lib.js`);
+  // Wat er na het opslaan in `completions` moet: { add: xp } of { remove: true }.
+  let log = null;
 
   if (e.record.get("repeatable")) {
     const originalCount = original.get("completion_count") || 0;
@@ -99,11 +107,12 @@ onRecordUpdate((e) => {
       e.record.set("completed_at", null);
     }
   } else if (e.record.get("type") === "dagelijks") {
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().slice(0, 10);
+    const todayStr = time.nl(0).date;
+    // "Gisteren" voor de reeks = de laatste dag die meetelt (vrije dagen en,
+    // voor Training, schema-rustdagen worden overgeslagen; max. 60 dagen terug).
+    const isOff = require(`${__hooks}/days_lib.js`).offDays(e.app, e.record.get("owner"));
+    let yesterdayStr = time.prevDate(todayStr);
+    for (let i = 0; i < 60 && isOff(yesterdayStr, e.record.get("text")); i++) yesterdayStr = time.prevDate(yesterdayStr);
     const originalLastCompleted = original.get("last_completed_date") || "";
     const alreadyCompletedToday = originalLastCompleted === todayStr;
     const originalStreak = original.get("streak_count") || 0;
@@ -117,6 +126,7 @@ onRecordUpdate((e) => {
       e.record.set("last_completed_date", todayStr);
       e.record.set("total_xp_earned", originalTotalXpEarned + xpValue);
       e.record.set("streak_count", originalLastCompleted === yesterdayStr ? originalStreak + 1 : 1);
+      log = { add: xpValue, date: todayStr };
     } else if (!isCompleted && alreadyCompletedToday) {
       // Undoing today's own completion — refund only today's award and
       // restore the streak to what it was before today's completion.
@@ -124,6 +134,7 @@ onRecordUpdate((e) => {
       e.record.set("last_completed_date", "");
       e.record.set("total_xp_earned", Math.max(0, originalTotalXpEarned - xpValue));
       e.record.set("streak_count", Math.max(0, originalStreak - 1));
+      log = { remove: true, date: todayStr };
     }
     // else: no-op resave (e.g. editing text) for a day already settled —
     // leave completed_at/last_completed_date/total_xp_earned/streak_count
@@ -133,9 +144,11 @@ onRecordUpdate((e) => {
     if (isCompleted && !wasCompleted) {
       e.record.set("completed_at", new DateTime());
       e.record.set("total_xp_earned", xpValue);
+      log = { add: xpValue, date: time.nl(0).date };
     } else if (!isCompleted && wasCompleted) {
       e.record.set("completed_at", null);
       e.record.set("total_xp_earned", 0);
+      log = { remove: true, any: true };
     } else if (isCompleted) {
       // Stays completed but e.g. difficulty changed — keep the one-time
       // award in sync with the new xp_value.
@@ -144,6 +157,29 @@ onRecordUpdate((e) => {
   }
 
   e.next();
+
+  // Historie voor het weekoverzicht (best effort: mag het opslaan niet breken).
+  if (log) {
+    try {
+      if (log.add) {
+        const c = new Record(e.app.findCollectionByNameOrId("completions"));
+        c.set("user", e.record.get("owner"));
+        c.set("item_id", e.record.id);
+        c.set("text", e.record.get("text"));
+        c.set("type", e.record.get("type"));
+        c.set("date", log.date);
+        c.set("xp", log.add);
+        e.app.save(c);
+      } else {
+        const filter = log.any ? "item_id = {:i}" : "item_id = {:i} && date = {:d}";
+        for (const c of e.app.findRecordsByFilter("completions", filter, "-created", log.any ? 1 : 10, 0, { i: e.record.id, d: log.date || "" })) {
+          e.app.delete(c);
+        }
+      }
+    } catch (err) {
+      e.app.logger().warn("completions", "error", String(err));
+    }
+  }
 
   // Backbone cascade: if this record is a "trede" linked to a trofee,
   // re-evaluate that trofee now that this trede's own change is saved.

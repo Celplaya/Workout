@@ -4,7 +4,7 @@
   import { markStale } from '../components/Embed.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { store } from '../lib/data.svelte';
-  import { journeyFocus, journeyToday, recentPenalties, utcYesterdayStr, type Penalty, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
+  import { addRestDays, journeyFocus, journeyToday, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, setGoalDone, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type JourneyToday, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -43,11 +43,42 @@
   }
 
   let penalties = $state<Penalty[]>([]);
-  const missedYesterday = $derived(penalties.filter((p) => p.date === utcYesterdayStr()));
+  const missedYesterday = $derived(penalties.filter((p) => p.date === yesterdayStr()));
   const missedXp = $derived(missedYesterday.reduce((s, p) => s + p.xp, 0));
   const missedWeek = $derived(penalties.length);
 
+  // ---- vrije dag en weekscore ----
+  let restToday = $state<RestDay | null>(null);
+  let week = $state<{ done: number; missed: number } | null>(null);
+  const weekPct = $derived(week && week.done + week.missed ? Math.round((week.done / (week.done + week.missed)) * 100) : null);
+
+  async function takeRestDay() {
+    if (!confirm('Vandaag een vrije dag nemen (ziek, vakantie)? Gemiste doelen kosten dan niks en je reeksen lopen door.')) return;
+    try {
+      await addRestDays([date], 'vrije dag');
+      restToday = (await restDays(date)).find((r) => r.date === date) ?? null;
+    } catch {
+      journeyError = 'Vrije dag opslaan lukte niet (offline?).';
+    }
+  }
+
+  async function undoRestDay() {
+    if (!restToday) return;
+    try {
+      await removeRestDay(restToday.id);
+      restToday = null;
+    } catch {
+      journeyError = 'Ongedaan maken lukte niet (offline?).';
+    }
+  }
+
   async function refresh() {
+    try {
+      restToday = (await restDays(date)).find((r) => r.date === date) ?? null;
+      week = await weekScore();
+    } catch {
+      /* offline of collecties nog niet aangemaakt */
+    }
     try {
       penalties = await recentPenalties();
     } catch {
@@ -154,6 +185,13 @@
     <div class="bar"><span style:width={total ? (done / total) * 100 + '%' : '0'}></span></div>
   </div>
 
+  {#if restToday}
+    <div class="card rest spread">
+      <span>🌙 Vrije dag — vandaag kost niks en je reeksen lopen door.</span>
+      <button class="small muted undo" onclick={undoRestDay}>Ongedaan</button>
+    </div>
+  {/if}
+
 
   {#if missedYesterday.length}
     <section class="card stack missed">
@@ -225,7 +263,9 @@
   <section class="card stack">
     <div class="spread">
       <span class="eyebrow">Doelen</span>
-      {#if journey}<span class="small muted num">{journey.totalXp} XP</span>{/if}
+      {#if journey}
+        <span class="small muted num">{weekPct != null ? `Week ${weekPct}% · ` : ''}{journey.totalXp} XP</span>
+      {/if}
     </div>
     {#if journeyError}<p class="small down">{journeyError}</p>{/if}
     {#if journey && !goals.length}
@@ -238,7 +278,10 @@
         {#if g.streak > 1}<span class="small muted num">🔥 {g.streak}</span>{/if}
       </button>
     {/each}
-    <button class="btn ghost small" onclick={() => go('journey')}>Naar Journey ›</button>
+    <div class="two-links">
+      <button class="btn ghost small" onclick={() => go('journey')}>Naar Journey ›</button>
+      {#if !restToday}<button class="btn ghost small" onclick={takeRestDay}>Vrije dag nemen</button>{/if}
+    </div>
   </section>
 
   <button class="card stack tile" onclick={() => go('learn')}>
@@ -327,6 +370,18 @@
   .goal.done .check {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .rest {
+    border: 1px solid var(--line);
+    font-size: 15px;
+  }
+  .undo {
+    flex: none;
+    text-decoration: underline;
+  }
+  .two-links {
+    display: flex;
+    gap: 8px;
   }
   .missed {
     border: 1px solid color-mix(in srgb, var(--down) 45%, transparent);

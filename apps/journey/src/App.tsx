@@ -123,8 +123,15 @@ function countWords(text: string) {
   return text.trim() ? text.trim().split(/\s+/).length : 0;
 }
 
+// Lokale datum (Nederlandse tijd op het toestel), "YYYY-MM-DD". Vroeger was dit
+// UTC (toISOString), waardoor alles tussen 00:00 en 01:00/02:00 nog bij
+// gisteren hoorde. pb_hooks/xp.pb.js rekent nu ook in Nederlandse tijd.
+function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function getTodayStr() {
-  return new Date().toISOString().split("T")[0];
+  return localDateStr(new Date());
 }
 
 // Pulls a human-readable message out of a PocketBase ClientResponseError
@@ -173,7 +180,7 @@ function previewXp(type: ItemType, difficulty: Difficulty): number {
 function isDoneToday(item: Item): boolean {
   if (item.repeatable) return true;
   if (item.type !== "dagelijks") return item.completed;
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayStr();
   return item.completed && item.last_completed_date === todayStr;
 }
 
@@ -207,10 +214,10 @@ function itemsAchievedOn(items: Item[], dateStr: string): { milestones: Item[]; 
 function effectiveStreak(item: Item): number {
   if (item.type !== "dagelijks") return 0;
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = localDateStr(now);
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  const yesterdayStr = localDateStr(yesterday);
   if (item.last_completed_date === todayStr || item.last_completed_date === yesterdayStr) {
     return item.streak_count;
   }
@@ -1064,7 +1071,7 @@ export default function App() {
     let s = 0;
     const d = new Date();
     for (let i = 0; i < 60; i++) {
-      const ds = d.toISOString().split("T")[0];
+      const ds = localDateStr(d);
       if (entries.some((e) => e.date === ds)) { s++; d.setDate(d.getDate() - 1); }
       else break;
     }
@@ -1862,7 +1869,7 @@ function StatsView({
   const last14 = Array.from({ length: 14 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (13 - i));
-    const ds = d.toISOString().split("T")[0];
+    const ds = localDateStr(d);
     const { milestones, dailies } = itemsAchievedOn(items, ds);
     return { date: ds, entry: entries.find((e) => e.date === ds), day: d.toLocaleDateString("en-US", { weekday: "short" }), milestones, dailies };
   });

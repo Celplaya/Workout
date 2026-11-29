@@ -1,12 +1,14 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Avondherinnering: elke 5 minuten kijken of het voor iemand tijd is. Eén
-// melding per dag, en alleen als er nog iets open staat. Logica staat in
-// reminder_lib.js (moet binnen elke callback geladen worden).
+// Avondherinnering en weekoverzicht: elke 5 minuten kijken of het voor iemand
+// tijd is. Herinnering: één melding per dag, alleen als er nog iets open staat
+// en het geen vrije dag is. Weekoverzicht: op zondag op hetzelfde tijdstip.
+// Logica staat in reminder_lib.js (moet binnen elke callback geladen worden).
 
 cronAdd("journey-reminder", "*/5 * * * *", () => {
   const lib = require(`${__hooks}/reminder_lib.js`);
-  const now = lib.amsterdamNow();
+  const time = require(`${__hooks}/time_lib.js`);
+  const now = time.nl(0);
   let list = [];
   try {
     list = $app.findRecordsByFilter("reminders", "enabled = true", "", 100, 0);
@@ -14,42 +16,61 @@ cronAdd("journey-reminder", "*/5 * * * *", () => {
     return; // collectie nog niet aangemaakt
   }
   for (const rec of list) {
+    const user = rec.getString("user");
+    const at = rec.getString("time") || "20:00";
+    if (now.hm < at) continue;
     try {
-      const time = rec.getString("time") || "20:00";
-      if (now.hm < time || rec.getString("last_sent") === now.date) continue;
-      const open = lib.openItems($app, rec.getString("user"));
-      if (open.length) {
-        const m = lib.compose(open);
-        lib.send(rec, m.title, m.message);
+      if (rec.getString("last_sent") !== now.date) {
+        if (!lib.isRestDay($app, user, now.date)) {
+          const open = lib.openItems($app, user);
+          if (open.length) {
+            const m = lib.compose(open);
+            lib.send(rec, m.title, m.message);
+          }
+        }
+        rec.set("last_sent", now.date);
+        $app.save(rec);
       }
-      rec.set("last_sent", now.date);
-      $app.save(rec);
+      if (now.weekday === 7 && rec.getString("last_weekly") !== now.date) {
+        const m = lib.composeWeek(lib.weekSummary($app, user, now.date));
+        lib.send(rec, m.title, m.message, ["bar_chart"]);
+        rec.set("last_weekly", now.date);
+        $app.save(rec);
+      }
     } catch (err) {
-      $app.logger().error("journey-reminder", "user", rec.getString("user"), "error", String(err));
+      $app.logger().error("journey-reminder", "user", user, "error", String(err));
     }
   }
 });
 
-// Testknop in Instellingen: stuurt meteen een melding met wat er nu open staat.
+// Testknop in Instellingen: stuurt meteen een melding met wat er nu open staat,
+// of (body.week = true) het weekoverzicht van de afgelopen 7 dagen.
 routerAdd(
   "POST",
   "/api/journey/reminder-test",
   (e) => {
     const lib = require(`${__hooks}/reminder_lib.js`);
+    const body = e.requestInfo().body || {};
     let rec;
     try {
       rec = $app.findFirstRecordByFilter("reminders", "user = {:u}", { u: e.auth.id });
     } catch (_) {
       throw new BadRequestError("Sla eerst je herinnering op.");
     }
-    const open = lib.openItems($app, e.auth.id);
-    const m = open.length ? lib.compose(open) : { title: "Alles af vandaag", message: "Niks meer open. Goed bezig." };
     try {
+      if (body.week) {
+        const w = lib.weekSummary($app, e.auth.id);
+        const m = lib.composeWeek(w);
+        lib.send(rec, "Test: " + m.title, m.message, ["bar_chart"]);
+        return e.json(200, { week: w });
+      }
+      const open = lib.openItems($app, e.auth.id);
+      const m = open.length ? lib.compose(open) : { title: "Alles af vandaag", message: "Niks meer open. Goed bezig." };
       lib.send(rec, "Test: " + m.title, m.message);
+      return e.json(200, { open: open });
     } catch (err) {
       throw new BadRequestError(String(err.message || err));
     }
-    return e.json(200, { open: open });
   },
   $apis.requireAuth("users"),
 );
