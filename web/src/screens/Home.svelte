@@ -4,6 +4,7 @@
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import { effectiveStreak, isDoneToday, isTrophyUnlocked, toggledLocally, totalXp as sumXp } from '../lib/goals';
+  import { excusedItem, loadWork } from '../lib/work.svelte';
   import { addRestDays, focusFrom, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
@@ -17,8 +18,15 @@
   let journeyError = $state('');
   const goalItems = $derived(store.items.filter((i) => i.type === 'dagelijks'));
   const goals = $derived(
-    goalItems.map((i) => ({ id: i.id, text: i.text, doneToday: isDoneToday(i, now), streak: effectiveStreak(i, now) })),
+    goalItems.map((i) => ({
+      id: i.id,
+      text: i.text,
+      doneToday: isDoneToday(i, now),
+      streak: effectiveStreak(i, now),
+      atWork: excusedItem(date, i.text) && !isDoneToday(i, now),
+    })),
   );
+  loadWork();
   const trophies = $derived(
     store.items
       .filter((t) => t.type === 'trofee' && !isTrophyUnlocked(t, store.items))
@@ -138,7 +146,7 @@
 
   // ---- totaal ----
   const total = $derived(
-    goals.length + 1 + (focus ? 1 : 0) + (words ? 1 : 0) + (day && day.kind !== 'rest' ? 1 : 0),
+    goals.filter((g) => !g.atWork).length + 1 + (focus ? 1 : 0) + (words ? 1 : 0) + (day && day.kind !== 'rest' ? 1 : 0),
   );
   const done = $derived(
     goalsDone +
@@ -254,6 +262,7 @@
       <button class="goal" class:done={g.doneToday} onclick={() => toggle(g.id)}>
         <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
         <span class="text">{g.text}</span>
+        {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
         {#if g.streak > 1}<span class="small muted num">🔥 {g.streak}</span>{/if}
       </button>
     {/each}

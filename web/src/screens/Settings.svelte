@@ -7,6 +7,8 @@
   import { DEFAULT_GOAL, getGoal, setGoal } from '../lib/learn';
   import { addRestDays, getReminder, importOldApps, removeRestDay, restDays, saveReminder, testReminder, type Reminder, type RestDay } from '../lib/hub';
   import { addDays, isoDate, parseDate, shortDate } from '../lib/dates';
+  import { loadWork, saveWork, work } from '../lib/work.svelte';
+  import { PRAYER_KEYS, excusedPrayers, prayerWindows, hhmmFromMinutes, type Shift } from '../lib/prayer-windows';
 
   let { needRefresh = false, onupdate }: { needRefresh?: boolean; onupdate?: () => void } = $props();
 
@@ -108,6 +110,51 @@
       remOk = false;
     } finally {
       remBusy = false;
+    }
+  }
+
+  // ---- werkrooster (gebeden die in je dienst vallen) ----
+  const WEEKDAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
+  const PRAYER_LABEL: Record<string, string> = { fajr: 'Sabah', dhuhr: 'Öğle', asr: 'İkindi', maghrib: 'Akşam', isha: 'Yatsı' };
+  let rows = $state(WEEKDAYS.map(() => ({ start: '', end: '' })));
+  let margin = $state(15);
+  let workMsg = $state('');
+  let workOk = $state(false);
+  function fillRows() {
+    rows = WEEKDAYS.map((_, i) => {
+      const s = work.shifts.find((x) => x.weekday === i + 1);
+      return { start: s?.start ?? '', end: s?.end ?? '' };
+    });
+    margin = work.margin;
+  }
+  fillRows();
+  loadWork().then(fillRows);
+  const draft = $derived<Shift[]>(
+    rows.flatMap((r, i) => (r.start && r.end && r.end > r.start ? [{ weekday: i + 1, start: r.start, end: r.end }] : [])),
+  );
+  // Voorbeeld voor de komende 7 dagen: welke gebeden tellen dan niet mee?
+  const preview = $derived(
+    Array.from({ length: 7 }, (_, n) => {
+      const d = isoDate(addDays(new Date(), n));
+      const set = excusedPrayers(d, draft, margin);
+      return { d, names: PRAYER_KEYS.filter((k) => set.has(k)).map((k) => PRAYER_LABEL[k]) };
+    }).filter((x) => x.names.length),
+  );
+  const todayWin = prayerWindows(isoDate(new Date()));
+  async function saveSchedule() {
+    workMsg = '';
+    if (rows.some((r) => (r.start || r.end) && !(r.start && r.end && r.end > r.start))) {
+      workMsg = 'Vul per dag een begin- én eindtijd in (eind na begin), of laat beide leeg.';
+      workOk = false;
+      return;
+    }
+    try {
+      await saveWork(draft, Math.max(0, Math.min(120, Math.round(margin || 0))));
+      workMsg = 'Opgeslagen.';
+      workOk = true;
+    } catch (e) {
+      workMsg = 'Opslaan mislukt: ' + errText(e);
+      workOk = false;
     }
   }
 
@@ -269,6 +316,43 @@
   </div>
 
   <div class="card stack">
+    <span class="eyebrow">Werkrooster</span>
+    <p class="small muted">
+      Kun je een gebed door je dienst niet halen, dan telt het niet als gemist: geen straf, je reeks blijft staan en het zit niet in
+      de avondherinnering. Een gebed kun je bidden tot het volgende begint (Sabah tot zonsopgang). Blijft er vóór of na je dienst
+      genoeg tijd over, dan telt het gewoon.
+    </p>
+    <div class="shifts">
+      {#each WEEKDAYS as wd, i (wd)}
+        <span class="wd">{wd}</span>
+        <input class="field" type="time" bind:value={rows[i].start} aria-label="{wd} begin" />
+        <span class="muted">–</span>
+        <input class="field" type="time" bind:value={rows[i].end} aria-label="{wd} eind" />
+        <button class="x" aria-label="{wd} leegmaken" onclick={() => (rows[i] = { start: '', end: '' })}>×</button>
+      {/each}
+    </div>
+    <label class="small muted">Minuten die je minstens nodig hebt vóór of na je dienst (reizen, wudu)
+      <input class="field marg" type="number" min="0" max="120" bind:value={margin} />
+    </label>
+    {#if preview.length}
+      <div class="small">
+        <span class="muted">Telt niet mee de komende week:</span>
+        {#each preview as p (p.d)}
+          <div>{shortDate(parseDate(p.d))}: {p.names.join(', ')}</div>
+        {/each}
+      </div>
+    {:else if draft.length}
+      <p class="small muted">De komende week valt geen enkel gebed helemaal in je dienst.</p>
+    {/if}
+    <p class="small muted">
+      Vandaag: Sabah {hhmmFromMinutes(todayWin.fajr[0])}–{hhmmFromMinutes(todayWin.fajr[1])} · Öğle {hhmmFromMinutes(todayWin.dhuhr[0])} ·
+      İkindi {hhmmFromMinutes(todayWin.asr[0])} · Akşam {hhmmFromMinutes(todayWin.maghrib[0])} · Yatsı {hhmmFromMinutes(todayWin.isha[0])}
+    </p>
+    <button class="btn" onclick={saveSchedule}>Rooster opslaan</button>
+    {#if workMsg}<p class="small {workOk ? 'up' : 'down'}">{workMsg}</p>{/if}
+  </div>
+
+  <div class="card stack">
     <span class="eyebrow">Vrije dagen & vakantie</span>
     <p class="small muted">Op een vrije dag kosten gemiste doelen niks, krijg je geen herinnering en lopen je reeksen door.</p>
     <div class="two">
@@ -368,6 +452,25 @@
 </div>
 
 <style>
+  .shifts {
+    display: grid;
+    grid-template-columns: 2em minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .shifts .field {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 10px;
+  }
+  .marg {
+    display: block;
+    width: 6em;
+    margin-top: 4px;
+  }
+  .wd {
+    font-weight: 700;
+  }
   .row-link {
     display: flex;
     justify-content: space-between;
@@ -406,10 +509,15 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
+  }
+  .two .field {
+    min-width: 0;
+    width: 100%;
   }
   .two {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
   }
   details[open] summary {

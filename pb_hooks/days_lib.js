@@ -1,7 +1,9 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 // Welke dagen tellen niet mee voor een doel: vrije dagen / vakantie
-// (rest_days) en, voor het doel "Training", de rustdagen uit je trainingsschema.
+// (rest_days), voor het doel "Training" de rustdagen uit je trainingsschema,
+// en voor gebedsdoelen ("Sabah namaz" enz.) de gebeden die helemaal in een
+// werkdienst vallen (work_schedule, berekend door prayer_lib.js).
 // Gebruikt door xp.pb.js (reeks loopt door over zulke dagen), strict_lib.js
 // (geen straf) en de weekoverzicht-melding.
 // Laden binnen een callback: require(`${__hooks}/days_lib.js`).
@@ -27,8 +29,19 @@ function offDays(app, userId) {
       restWeekdays.add(d.getInt("weekday"));
     }
   } catch (_) {}
+  let shifts = [];
+  let margin = 15;
+  try {
+    const ws = app.findFirstRecordByFilter("work_schedule", "user = {:u}", { u: userId });
+    const raw = toString(ws.get("shifts"));
+    shifts = raw ? JSON.parse(raw) || [] : [];
+    margin = ws.getInt("margin");
+  } catch (_) {}
+  const prayer = shifts.length ? require(`${__hooks}/prayer_lib.js`) : null;
   return (date, itemText) =>
-    rest.has(date) || (itemText === TRAINING_GOAL && restWeekdays.has(time.weekdayOf(date)));
+    rest.has(date) ||
+    (itemText === TRAINING_GOAL && restWeekdays.has(time.weekdayOf(date))) ||
+    (!!prayer && prayer.excusedByWork(date, itemText, shifts, margin));
 }
 
 module.exports = { offDays, TRAINING_GOAL };

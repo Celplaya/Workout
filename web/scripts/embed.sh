@@ -11,6 +11,9 @@ APPS="$WEB/../apps"
 
 if command -v pnpm >/dev/null 2>&1; then PNPM=pnpm; else PNPM="npx -y pnpm@9"; fi
 
+echo "Gebedstijden-module voor de server bouwen…"
+node "$WEB/scripts/build-prayer-lib.mjs"
+
 echo "journey bouwen…"
 (cd "$APPS/journey" && $PNPM install --frozen-lockfile && $PNPM run build)
 

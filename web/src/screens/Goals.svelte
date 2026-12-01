@@ -19,6 +19,7 @@
   import { focusFrom, journeyRecord } from '../lib/hub';
   import { clock } from '../lib/timers.svelte';
   import type { Item } from '../lib/types';
+  import { excusedItem, loadWork } from '../lib/work.svelte';
 
   // Journey → Doelen, nu native: werkt offline, de server rekent XP en reeksen.
 
@@ -39,6 +40,10 @@
       .sort((a, b) => Number(isDoneToday(a, now)) - Number(isDoneToday(b, now)) || a.text.localeCompare(b.text)),
   );
   const dailyDone = $derived(daily.filter((i) => isDoneToday(i, now)).length);
+  // Gebeden die helemaal in je dienst vallen tellen vandaag niet mee.
+  loadWork();
+  const atWork = (i: Item) => !isDoneToday(i, now) && excusedItem(isoDate(now), i.text);
+  const dailyNeeded = $derived(daily.filter((i) => !atWork(i)).length);
 
   const endGoals = $derived(items.filter((i) => i.type === 'einddoel'));
   const trophies = $derived(items.filter((i) => i.type === 'trofee'));
@@ -91,7 +96,7 @@
   <section class="card stack">
     <div class="spread">
       <span class="eyebrow">Vandaag</span>
-      <span class="small muted num">{dailyDone} / {daily.length}</span>
+      <span class="small muted num">{dailyDone} / {dailyNeeded}</span>
     </div>
     {#each daily as item (item.id)}
       {@const done = isDoneToday(item, now)}
@@ -100,6 +105,7 @@
         <span class="check round" aria-hidden="true">{done ? '✓' : ''}</span>
         <span class="icon">{catById.get(item.category)?.icon || '⭐'}</span>
         <span class="text">{item.text}</span>
+        {#if atWork(item)}<span class="pill" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
         {#if streak > 0}<span class="pill">🔥 {streak}</span>{/if}
         <span class="pill xp">{item.xp_value} XP</span>
       </button>
