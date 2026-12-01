@@ -83,6 +83,47 @@
     if (saveState === 'busy') void saveEntry();
   });
 
+  // Het schrijfvak groeit mee met je tekst (geen klein vak met een eigen scrollbalk),
+  // en met ⤢ schrijf je schermvullend, zoals in de oude journey-app.
+  function autogrow(el: HTMLTextAreaElement, _text?: string) {
+    const fit = () => {
+      const y = window.scrollY;
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 2 + 'px';
+      window.scrollTo(0, y);
+    };
+    fit();
+    return { update: fit };
+  }
+
+  let full = $state(false);
+  let fullArea = $state<HTMLTextAreaElement>();
+  function openFull() {
+    full = true;
+    history.pushState({ journalFull: true }, '');
+  }
+  function closeFull() {
+    if (!full) return;
+    full = false;
+    if (history.state?.journalFull) history.back();
+    if (saveState === 'busy') void saveEntry();
+  }
+  $effect(() => {
+    if (!full) return;
+    document.body.style.overflow = 'hidden';
+    fullArea?.focus();
+    // Terugknop of terugveeg sluit het schermvullende vak in plaats van de pagina te verlaten.
+    const onPop = () => (full = false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeFull();
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
   // ---- groot doel en dagvraag ----
   let editingStar = $state(false);
   let starDraft = $state('');
@@ -208,7 +249,7 @@
     <section class="card stack">
       <div class="spread">
         <span class="eyebrow">{longDateNl(today)}</span>
-        <span class="small muted num">{countWords(content)} woorden{saveState === 'busy' ? ' · opslaan…' : saveState === 'saved' ? ' · opgeslagen ✓' : ''}</span>
+        <button class="expand small" onclick={openFull} aria-label="Schermvullend schrijven">⤢ Groot</button>
       </div>
       <div class="moods">
         {#each MOODS as m (m.emoji)}
@@ -218,8 +259,20 @@
         {/each}
       </div>
       <input class="field title" bind:value={title} oninput={changed} placeholder="Titel (optioneel)" />
-      <textarea class="field writing" bind:value={content} oninput={changed} placeholder={promptFor(today)} rows="10"></textarea>
+      <textarea class="field writing" bind:value={content} oninput={changed} placeholder={promptFor(today)} rows="10" use:autogrow={content}></textarea>
+      <span class="small muted num status">{countWords(content)} woorden{saveState === 'busy' ? ' · opslaan…' : saveState === 'saved' ? ' · opgeslagen ✓' : ''}</span>
     </section>
+
+    {#if full}
+      <div class="writer" role="dialog" aria-modal="true" aria-label="Dagboek schrijven">
+        <div class="w-top">
+          <span class="small muted num">{mood} {countWords(content)} woorden{saveState === 'busy' ? ' · opslaan…' : saveState === 'saved' ? ' · opgeslagen ✓' : ''}</span>
+          <button class="btn primary w-done" onclick={closeFull}>Klaar</button>
+        </div>
+        <input class="w-title" bind:value={title} oninput={changed} placeholder={longDateNl(today)} />
+        <textarea class="w-text ruled" bind:this={fullArea} bind:value={content} oninput={changed} placeholder={promptFor(today)}></textarea>
+      </div>
+    {/if}
 
     <section class="card stack">
       <div class="spread">
@@ -379,9 +432,70 @@
     font-weight: 700;
   }
   .writing {
-    min-height: 220px;
-    line-height: 1.5;
-    resize: vertical;
+    min-height: 45vh;
+    line-height: 1.55;
+    resize: none;
+    overflow: hidden;
+  }
+  .expand {
+    color: var(--accent);
+    font-weight: 700;
+    padding: 4px 2px;
+  }
+  .status {
+    text-align: right;
+  }
+  .writer {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 12px) 20px calc(env(safe-area-inset-bottom) + 12px);
+  }
+  .w-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .w-done {
+    width: auto;
+    min-height: 40px;
+    padding: 0 20px;
+  }
+  .w-title {
+    margin: 18px 0 12px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .w-title::placeholder,
+  .w-text::placeholder {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+  .w-text {
+    flex: 1;
+    width: 100%;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    line-height: 28px;
+  }
+  .ruled {
+    background-image: repeating-linear-gradient(transparent, transparent 27px, var(--line) 27px, var(--line) 28px);
+    background-attachment: local;
   }
   .dgoal {
     display: flex;
