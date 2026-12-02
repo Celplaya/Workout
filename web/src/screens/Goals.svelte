@@ -1,5 +1,6 @@
 <script lang="ts">
   import Character from '../components/Character.svelte';
+  import ExperimentCard from '../components/ExperimentCard.svelte';
   import JourneyNav from '../components/JourneyNav.svelte';
   import { isoDate } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
@@ -110,7 +111,8 @@
         <span class="icon">{catById.get(item.category)?.icon || '⭐'}</span>
         <span class="text">{item.text}</span>
         {#if atWork(item)}<span class="pill" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
-        {#if streak > 0}<span class="pill">🔥 {streak}</span>{/if}
+        {#if streak > 0}<span class="pill" class:rec={streak >= 3 && streak >= (item.best_streak ?? 0)}>🔥 {streak}{streak >= 3 && streak >= (item.best_streak ?? 0) ? ' · record' : ''}</span>{/if}
+        {#if (item.best_streak ?? 0) > streak && (item.best_streak ?? 0) >= 3}<span class="pill" title="Langste reeks ooit">🏅 {item.best_streak}</span>{/if}
         <span class="pill xp">{item.xp_value} XP</span>
       </button>
       {#if minis[item.id]}
@@ -123,6 +125,8 @@
       <p class="small muted">Nog geen dagelijkse doelen. Voeg ze toe onder Beheren.</p>
     {/each}
   </section>
+
+  <ExperimentCard today={isoDate(now)} starter />
 
   <div class="stack">
     <span class="eyebrow">Tracks</span>
@@ -197,6 +201,10 @@
 </div>
 
 <style>
+  .pill.rec {
+    color: var(--accent);
+    font-weight: 700;
+  }
   .mini-row {
     display: flex;
     justify-content: space-between;

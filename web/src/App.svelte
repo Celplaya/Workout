@@ -23,6 +23,7 @@
   import Learn from './screens/Learn.svelte';
   import Goals from './screens/Goals.svelte';
   import Journal from './screens/Journal.svelte';
+  import MonthReport from './screens/MonthReport.svelte';
   import Words from './screens/Words.svelte';
   import GoalsManage from './screens/GoalsManage.svelte';
   import { store } from './lib/data.svelte';
@@ -104,6 +105,8 @@
     <GoalsManage />
   {:else if route.name === 'journal'}
     <Journal />
+  {:else if route.name === 'month'}
+    <MonthReport month={route.params[0]} />
   {:else if route.name === 'words'}
     <Words />
   {:else}

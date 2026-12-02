@@ -3,6 +3,8 @@
   import Character from '../components/Character.svelte';
   import JourneyNav from '../components/JourneyNav.svelte';
   import NamazStrip from '../components/NamazStrip.svelte';
+  import WeekReviewCard from '../components/WeekReviewCard.svelte';
+  import InsightsCard from '../components/InsightsCard.svelte';
   import { addDays, isoDate, parseDate } from '../lib/dates';
   import { store } from '../lib/data.svelte';
   import { STAGE_LABELS, levelFromXp, stageFromLevel, totalXp, xpByCategory } from '../lib/goals';
@@ -26,6 +28,7 @@
     type JournalEntry,
     type Mood,
   } from '../lib/journal';
+  import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
 
   // Journey → Dagboek, native. Zelfde data als de oude app (journey_state).
@@ -285,6 +288,8 @@
       {/if}
     </section>
 
+    <WeekReviewCard {today} />
+
     <section class="card stack">
       <div class="spread">
         <span class="eyebrow">{longDateNl(today)}</span>
@@ -377,6 +382,13 @@
       {/each}
     {/if}
   {:else}
+    <button class="card stack tile month-link" onclick={() => go('month')}>
+      <span class="eyebrow">📅 Maandrapport</span>
+      <span class="small muted">Deze maand naast vorige maand: wat ging beter, wat slechter, en één werkpunt.</span>
+    </button>
+
+    <InsightsCard {today} />
+
     <section class="card hero">
       <Character {stage} size={88} />
       <div class="stack grow">
@@ -603,6 +615,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .month-link {
+    text-align: left;
+    width: 100%;
   }
   .search {
     width: 100%;

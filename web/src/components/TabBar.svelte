@@ -10,7 +10,7 @@
   ];
   // Pagina's onder Training (oude Workout-tabs) en Instellingen (via Vandaag).
   const TRAINING = ['training', 'session', 'summary', 'skills', 'history', 'exercise', 'body', 'schedule', 'day', 'plan', 'guides'];
-  const JOURNEY = ['journey', 'journal', 'goals-manage'];
+  const JOURNEY = ['journey', 'journal', 'goals-manage', 'month'];
   const active = (p: string) =>
     p === route.name ||
     (p === 'journey' && JOURNEY.includes(route.name)) || (p === 'training' && TRAINING.includes(route.name)) || (p === '' && route.name === 'settings');

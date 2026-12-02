@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import ExperimentCard from '../components/ExperimentCard.svelte';
   import IntervalCard from '../components/IntervalCard.svelte';
+  import QuoteCard from '../components/QuoteCard.svelte';
   import ShrinkCard from '../components/ShrinkCard.svelte';
   import SyncDot from '../components/SyncDot.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import { effectiveStreak, isDoneToday, isTrophyUnlocked, toggledLocally, totalXp as sumXp } from '../lib/goals';
   import { excusedItem, loadWork } from '../lib/work.svelte';
-  import { addRestDays, focusFrom, recentPenalties, removeRestDay, restDays, weekScore, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
+  import { focusThisWeek, reviewWeek, type WeekReviewData } from '../lib/week-review';
+  import { addRestDays, focusFrom, recentPenalties, removeRestDay, restDays, weekScore, pctOf, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
   import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
@@ -25,11 +28,15 @@
       text: i.text,
       doneToday: isDoneToday(i, now),
       streak: effectiveStreak(i, now),
+      best: i.best_streak ?? 0,
       atWork: excusedItem(date, i.text) && !isDoneToday(i, now),
       mini: (store.journey_state[0]?.data?.mini as Record<string, { text: string }> | undefined)?.[i.id]?.text ?? '',
     })),
   );
   loadWork();
+  const jdata = $derived((store.journey_state[0]?.data ?? {}) as WeekReviewData);
+  const weekFocus = $derived(focusThisWeek(jdata, date));
+  const reviewDue = $derived(reviewWeek(jdata, date));
   const trophies = $derived(
     store.items
       .filter((t) => t.type === 'trofee' && !isTrophyUnlocked(t, store.items))
@@ -72,8 +79,11 @@
 
   // ---- vrije dag en weekscore ----
   let restToday = $state<RestDay | null>(null);
-  let week = $state<{ done: number; missed: number } | null>(null);
-  const weekPct = $derived(week && week.done + week.missed ? Math.round((week.done / (week.done + week.missed)) * 100) : null);
+  let week = $state<{ done: number; missed: number; lastDone: number; lastMissed: number } | null>(null);
+  const weekPct = $derived(week ? pctOf(week.done, week.missed) : null);
+  // Versla je vorige week: de lat is vorige week + 1 procentpunt (max 100).
+  const lastPct = $derived(week ? pctOf(week.lastDone, week.lastMissed) : null);
+  const beatTarget = $derived(lastPct == null ? null : Math.min(100, lastPct + 1));
 
   async function takeRestDay() {
     if (!confirm('Vandaag een vrije dag nemen (ziek, vakantie)? Gemiste doelen kosten dan niks en je reeksen lopen door.')) return;
@@ -177,6 +187,8 @@
     <div class="bar"><span style:width={total ? (done / total) * 100 + '%' : '0'}></span></div>
   </div>
 
+  <QuoteCard {date} />
+
   {#if restToday}
     <div class="card rest spread">
       <span>🌙 Vrije dag — vandaag kost niks en je reeksen lopen door.</span>
@@ -205,6 +217,8 @@
 
   <ShrinkCard {penalties} today={date} />
 
+  <ExperimentCard today={date} />
+
   {#if weekdayOf(now) === 4 && !restToday}<IntervalCard today={date} compact />{/if}
 
   {#if focus}
@@ -214,6 +228,13 @@
         <button class="star" onclick={() => go('journey')}>🎯 {focus.northStar}</button>
       {:else}
         <button class="star muted" onclick={() => go('journey')}>🎯 Stel je grote doel in (in Journey)</button>
+      {/if}
+
+      {#if weekFocus}
+        <div class="wfocus"><span class="small muted">Focus deze week</span><b>{weekFocus}</b></div>
+      {/if}
+      {#if reviewDue}
+        <button class="btn ghost small" onclick={() => go('journal')}>🗓️ Sluit je week af: 3 vragen in je dagboek ›</button>
       {/if}
 
       {#if focus.today && !editingFocus}
@@ -261,6 +282,12 @@
       <span class="eyebrow">Doelen</span>
       <span class="small muted num">{weekPct != null ? `Week ${weekPct}% · ` : ''}{xpTotal} XP</span>
     </div>
+    {#if beatTarget != null}
+      <div class="beat" class:ok={weekPct != null && weekPct >= beatTarget}>
+        <span>⚔️ Versla vorige week: <b>{lastPct}%</b> → doel <b>{beatTarget}%</b></span>
+        <span class="num">{weekPct != null ? `nu ${weekPct}%${weekPct >= beatTarget ? ' ✓' : ''}` : 'nog niks'}</span>
+      </div>
+    {/if}
     {#if journeyError}<p class="small down">{journeyError}</p>{/if}
     {#if !goals.length}
       <p class="small muted">Nog geen dagelijkse doelen. Maak ze aan in Journey.</p>
@@ -270,7 +297,7 @@
         <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
         <span class="text">{g.text}{#if g.mini && !g.doneToday}<span class="mini">mini: {g.mini} telt ook</span>{/if}</span>
         {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
-        {#if g.streak > 1}<span class="small muted num">🔥 {g.streak}</span>{/if}
+        {#if g.streak > 1}<span class="small num" class:muted={!(g.streak >= 3 && g.streak >= g.best)} class:rec={g.streak >= 3 && g.streak >= g.best}>🔥 {g.streak}{g.streak >= 3 && g.streak >= g.best ? ' record' : ''}</span>{/if}
       </button>
     {/each}
     <div class="two-links">
@@ -314,6 +341,32 @@
 </div>
 
 <style>
+  .wfocus {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface-2);
+    border-radius: 8px;
+  }
+  .beat {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .beat.ok {
+    color: var(--accent);
+  }
+  .rec {
+    color: var(--accent);
+    font-weight: 700;
+  }
   .mini {
     display: block;
     font-size: 13px;

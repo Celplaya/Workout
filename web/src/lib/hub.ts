@@ -6,7 +6,7 @@
 // Alle dagen in Nederlandse tijd (lokale tijd van het toestel), net als
 // journey, Wortschatz en de server-hooks (pb_hooks/time_lib.js).
 
-import { addDays, isoDate } from './dates';
+import { addDays, isoDate, parseDate } from './dates';
 import { save, store } from './data.svelte';
 import { isDoneToday, toggledLocally } from './goals';
 import { newId } from './id';
@@ -41,17 +41,27 @@ export function yesterdayStr() {
   return localYesterday();
 }
 
-/** Deze week (ma t/m vandaag): afgevinkte dagelijkse doelen vs. gemiste. */
-export async function weekScore(): Promise<{ done: number; missed: number }> {
+/** Deze week (ma t/m vandaag) en vorige week: afgevinkte dagelijkse doelen vs. gemiste. */
+export async function weekScore(): Promise<{ done: number; missed: number; lastDone: number; lastMissed: number }> {
   const now = new Date();
   const monday = isoDate(addDays(now, -((now.getDay() + 6) % 7)));
-  const f = pb.filter('user = {:u} && date >= {:d}', { u: userId(), d: monday });
+  const lastMonday = isoDate(addDays(parseDate(monday), -7));
+  const f = pb.filter('user = {:u} && date >= {:d}', { u: userId(), d: lastMonday });
   const [comps, pens] = await Promise.all([
-    pb.collection('completions').getFullList<{ type: string }>({ filter: f, fields: 'type' }),
-    pb.collection('penalties').getFullList({ filter: f, fields: 'id' }),
+    pb.collection('completions').getFullList<{ type: string; date: string }>({ filter: f, fields: 'type,date' }),
+    pb.collection('penalties').getFullList<{ date: string }>({ filter: f, fields: 'date' }),
   ]);
-  return { done: comps.filter((c) => c.type === 'dagelijks').length, missed: pens.length };
+  const daily = comps.filter((c) => c.type === 'dagelijks');
+  return {
+    done: daily.filter((c) => c.date >= monday).length,
+    missed: pens.filter((p) => p.date >= monday).length,
+    lastDone: daily.filter((c) => c.date < monday).length,
+    lastMissed: pens.filter((p) => p.date < monday).length,
+  };
 }
+
+/** Percentage gehaald, of null zonder gegevens. */
+export const pctOf = (done: number, missed: number) => (done + missed ? Math.round((done / (done + missed)) * 100) : null);
 
 // ---- vrije dagen ----
 
@@ -146,6 +156,10 @@ export async function getReminder(): Promise<Reminder | null> {
 export async function saveReminder(r: Omit<Reminder, 'id' | 'user'>, id?: string): Promise<Reminder> {
   const body = { ...r, user: userId() };
   return id ? pb.collection('reminders').update<Reminder>(id, body) : pb.collection('reminders').create<Reminder>(body);
+}
+
+export async function testMonth(): Promise<unknown> {
+  return pb.send('/api/journey/month-test', { method: 'POST' });
 }
 
 export async function testReminder(week = false, journal = false): Promise<{ open?: string[]; week?: unknown }> {

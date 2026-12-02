@@ -5,7 +5,7 @@
   import { pb } from '../lib/pb';
   import { clearFailed, runSync, sync } from '../lib/sync.svelte';
   import { DEFAULT_GOAL, getGoal, setGoal } from '../lib/learn';
-  import { addRestDays, getReminder, importOldApps, removeRestDay, restDays, saveReminder, testReminder, type Reminder, type RestDay } from '../lib/hub';
+  import { addRestDays, getReminder, importOldApps, removeRestDay, restDays, saveReminder, testMonth, testReminder, type Reminder, type RestDay } from '../lib/hub';
   import { addDays, isoDate, parseDate, shortDate } from '../lib/dates';
   import { loadWork, saveWork, work } from '../lib/work.svelte';
   import { PRAYER_KEYS, excusedPrayers, prayerWindows, hhmmFromMinutes, type Shift } from '../lib/prayer-windows';
@@ -98,6 +98,21 @@
       remMsg = 'Opslaan mislukt: ' + errText(e);
       remOk = false;
       return false;
+    } finally {
+      remBusy = false;
+    }
+  }
+
+  async function testMonthRem() {
+    if (!(await saveRem())) return;
+    remBusy = true;
+    try {
+      await testMonth();
+      remMsg = 'Maandrapport van vorige maand verstuurd.';
+      remOk = true;
+    } catch (e) {
+      remMsg = 'Test mislukt: ' + errText(e);
+      remOk = false;
     } finally {
       remBusy = false;
     }
@@ -316,6 +331,9 @@
       </div>
       <button class="btn ghost small" onclick={() => testRem(true)} disabled={remBusy || !remUrl || !remTopic}>
         Weekoverzicht nu sturen (komt anders elke zondag)
+      </button>
+      <button class="btn ghost small" onclick={testMonthRem} disabled={remBusy || !remUrl || !remTopic}>
+        Maandrapport nu sturen (komt anders op de 1e)
       </button>
       <div class="jrem stack">
         <label class="toggle"><input type="checkbox" bind:checked={jEnabled} /> Dagboek-herinnering</label>

@@ -94,6 +94,8 @@ onRecordUpdate((e) => {
   const time = require(`${__hooks}/time_lib.js`);
   // Wat er na het opslaan in `completions` moet: { add: xp } of { remove: true }.
   let log = null;
+  // Nieuw record (langste reeks ooit) → melding na het opslaan.
+  let record = null;
 
   if (e.record.get("repeatable")) {
     const originalCount = original.get("completion_count") || 0;
@@ -125,7 +127,15 @@ onRecordUpdate((e) => {
       e.record.set("completed_at", new DateTime());
       e.record.set("last_completed_date", todayStr);
       e.record.set("total_xp_earned", originalTotalXpEarned + xpValue);
-      e.record.set("streak_count", originalLastCompleted === yesterdayStr ? originalStreak + 1 : 1);
+      const streak = originalLastCompleted === yesterdayStr ? originalStreak + 1 : 1;
+      e.record.set("streak_count", streak);
+      const best = original.getInt("best_streak");
+      e.record.set("best_streak_prev", best);
+      if (streak > best) {
+        e.record.set("best_streak", streak);
+        // Alleen melden als er een echt record te breken viel (≥ 3 dagen).
+        if (best >= 3 && streak === best + 1) record = { streak: streak, best: best };
+      }
       log = { add: xpValue, date: todayStr };
     } else if (!isCompleted && alreadyCompletedToday) {
       // Undoing today's own completion — refund only today's award and
@@ -134,6 +144,10 @@ onRecordUpdate((e) => {
       e.record.set("last_completed_date", "");
       e.record.set("total_xp_earned", Math.max(0, originalTotalXpEarned - xpValue));
       e.record.set("streak_count", Math.max(0, originalStreak - 1));
+      // Was het record vandaag gezet, dan terug naar het oude record.
+      if (original.getInt("best_streak") === originalStreak && original.getInt("best_streak_prev") < originalStreak) {
+        e.record.set("best_streak", original.getInt("best_streak_prev"));
+      }
       log = { remove: true, date: todayStr };
     }
     // else: no-op resave (e.g. editing text) for a day already settled —
@@ -178,6 +192,16 @@ onRecordUpdate((e) => {
       }
     } catch (err) {
       e.app.logger().warn("completions", "error", String(err));
+    }
+  }
+
+  if (record) {
+    try {
+      const lib = require(`${__hooks}/reminder_lib.js`);
+      const rec = e.app.findFirstRecordByFilter("reminders", "user = {:u} && ntfy_url != '' && topic != ''", { u: e.record.get("owner") });
+      lib.send(rec, `🏅 Nieuw record: ${e.record.get("text")}`, `${record.streak} dagen op rij. Je vorige record was ${record.best}. Morgen weer.`, ["trophy"], "#/journey");
+    } catch (err) {
+      e.app.logger().warn("record-melding", "error", String(err));
     }
   }
 

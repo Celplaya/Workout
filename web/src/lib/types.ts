@@ -161,6 +161,8 @@ export interface QuranProgress extends Base {
   surah: number;
   ayah: number;
   updated_at: number;
+  /** Datum (YYYY-MM-DD) → totaal gelezen verzen aan het eind van die dag. */
+  log?: Record<string, number> | null;
 }
 
 // ---- journey-doelen (velden zoals journey's eigen migraties ze hebben) ----
@@ -192,6 +194,9 @@ export interface Item {
   repeatable: boolean;
   completion_count: number;
   streak_count: number;
+  /** Langste reeks ooit (server, xp.pb.js). */
+  best_streak?: number;
+  best_streak_prev?: number;
   /** Trofee waar deze trede naartoe leidt ('' = los). */
   linked_trophy: string;
   step_order: number;
@@ -215,7 +220,7 @@ export interface WordsStateRec {
 
 /** Velden die alleen de server zet: nooit vanuit de app meesturen. */
 export const SERVER_FIELDS: Partial<Record<CollectionName, string[]>> = {
-  items: ['xp_value', 'total_xp_earned', 'streak_count', 'last_completed_date', 'completed_at'],
+  items: ['xp_value', 'total_xp_earned', 'streak_count', 'last_completed_date', 'completed_at', 'best_streak', 'best_streak_prev'],
 };
 
 export interface Collections {

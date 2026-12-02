@@ -47,6 +47,16 @@ cronAdd("journey-reminder", "*/5 * * * *", () => {
         rec.set("last_sent", now.date);
         $app.save(rec);
       }
+      // Maandrapport: op de 1e, over de maand ervoor.
+      if (now.date.slice(8, 10) === "01" && rec.getString("last_monthly") !== now.date) {
+        const r = lib.monthReport($app, user, lib.prevMonth(now.date.slice(0, 7)));
+        if (r) {
+          const m = lib.composeMonth(r);
+          lib.send(rec, m.title, m.message, ["calendar"], "#/month/" + r.month);
+        }
+        rec.set("last_monthly", now.date);
+        $app.save(rec);
+      }
       if (now.weekday === 7 && rec.getString("last_weekly") !== now.date) {
         const m = lib.composeWeek(lib.weekSummary($app, user, now.date));
         lib.send(rec, m.title, m.message, ["bar_chart"]);
@@ -94,6 +104,47 @@ routerAdd(
     } catch (err) {
       throw new BadRequestError(String(err.message || err));
     }
+  },
+  $apis.requireAuth("users"),
+);
+
+// Maandrapport voor de app: GET /api/journey/month?m=YYYY-MM (standaard deze maand).
+routerAdd(
+  "GET",
+  "/api/journey/month",
+  (e) => {
+    const lib = require(`${__hooks}/reminder_lib.js`);
+    const time = require(`${__hooks}/time_lib.js`);
+    let m = String(e.request.url.query().get("m") || "");
+    if (!/^\d{4}-\d{2}$/.test(m)) m = time.nl(0).date.slice(0, 7);
+    const r = lib.monthReport($app, e.auth.id, m);
+    if (!r) throw new BadRequestError("Die maand is nog niet begonnen.");
+    return e.json(200, r);
+  },
+  $apis.requireAuth("users"),
+);
+
+// Testknop: maandrapport van vorige maand nu sturen.
+routerAdd(
+  "POST",
+  "/api/journey/month-test",
+  (e) => {
+    const lib = require(`${__hooks}/reminder_lib.js`);
+    const time = require(`${__hooks}/time_lib.js`);
+    let rec;
+    try {
+      rec = $app.findFirstRecordByFilter("reminders", "user = {:u}", { u: e.auth.id });
+    } catch (_) {
+      throw new BadRequestError("Sla eerst je herinnering op.");
+    }
+    const r = lib.monthReport($app, e.auth.id, lib.prevMonth(time.nl(0).date.slice(0, 7)));
+    const msg = lib.composeMonth(r);
+    try {
+      lib.send(rec, "Test: " + msg.title, msg.message, ["calendar"], "#/month/" + r.month);
+    } catch (err) {
+      throw new BadRequestError(String(err.message || err));
+    }
+    return e.json(200, r);
   },
   $apis.requireAuth("users"),
 );

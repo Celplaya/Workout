@@ -4,6 +4,8 @@
   import { stableId } from '../lib/id';
   import { advance, loadQuranIndex, loadSurah, versesBefore, type LearnLang, type QuranIndex, type Surah } from '../lib/learn';
   import { userId } from '../lib/pb';
+  import { isoDate, parseDate } from '../lib/dates';
+  import { juzOf, pace, withLog } from '../lib/quran-pace';
   import { showToast } from '../lib/toast.svelte';
 
   // Koran lezen in volgorde, een paar verzen per keer, met een leeswijzer die
@@ -38,14 +40,21 @@
   const done = $derived(index ? versesBefore(index, pos.surah, pos.ayah) : 0);
   const pct = $derived(index ? (done / index.total) * 100 : 0);
   const info = $derived(index?.surahs[pos.surah - 1]);
+  const juz = $derived(juzOf(pos.surah, pos.ayah));
+  const today = isoDate();
+  const tempo = $derived(index ? pace(mark?.log, today, done, index.total) : null);
+  const finishText = $derived(
+    tempo ? parseDate(tempo.finish).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '',
+  );
 
-  async function setMark(s: number, a: number) {
+  async function setMark(s: number, a: number, logDone?: number) {
     await save('quran_progress', {
       id: mark?.id ?? stableId('quran', userId()),
       user: userId(),
       surah: s,
       ayah: a,
       updated_at: Date.now(),
+      log: logDone == null ? (mark?.log ?? null) : withLog(mark?.log, isoDate(), logDone),
     });
     window.scrollTo(0, 0);
   }
@@ -55,10 +64,13 @@
     if (!index || !page.length || busy) return;
     busy = true;
     const finishedName = info?.name; // vóór het opslaan, daarna wijst info naar de volgende soera
+    const juzBefore = juz;
     const next = advance(index, pos.surah, pos.ayah, page.length);
-    await setMark(next.surah, next.ayah);
+    await setMark(next.surah, next.ayah, next.done ? index.total : versesBefore(index, next.surah, next.ayah));
     busy = false;
+    const juzAfter = juzOf(next.surah, next.ayah);
     if (next.done) showToast('De hele Koran uitgelezen. Je begint weer bij Al-Faatiha.', '', 5000);
+    else if (juzAfter !== juzBefore) showToast(`🎉 Cüz ${juzBefore} af. Nog ${30 - juzBefore} te gaan.`, '', 4000);
     else if (next.ayah === 1) showToast(`${finishedName} uit`);
     try {
       if ((await tickGoalByName(GOAL)) === 'ticked') {
@@ -89,7 +101,14 @@
       <span class="small muted num">{pct < 10 ? pct.toFixed(1) : Math.round(pct)}%</span>
     </div>
     <div class="bar"><span style:width={pct + '%'}></span></div>
-    <span class="small muted num">{done} van {index.total} verzen gelezen</span>
+    <span class="small muted num">{done} van {index.total} verzen gelezen · cüz {juz} van 30</span>
+    <span class="small muted">
+      {#if tempo}
+        In dit tempo (± {tempo.perDay < 10 ? tempo.perDay.toFixed(1) : Math.round(tempo.perDay)} verzen per dag) heb je de Koran uit rond <b>{finishText}</b>.
+      {:else}
+        Lees een paar dagen, dan reken ik uit wanneer je de hele Koran uit hebt.
+      {/if}
+    </span>
     <select class="field" value={pos.surah} onchange={jump} aria-label="Ga naar soera">
       {#each index.surahs as s (s.n)}
         <option value={s.n}>{s.n}. {s.name} ({s.count})</option>
