@@ -1,330 +1,70 @@
 // Quote van de dag: uitspraken van wijze mensen die diep raken of wakker
 // schudden. Alleen uitspraken waarvan de bron vaststaat (werk + plaats); veel
 // "bekende" citaten op internet zijn verzonnen of aan de verkeerde persoon
-// toegeschreven en staan hier bewust niet in. Vertalingen NL/TR: eigen
-// vertaling (de originelen zijn eeuwen oud en vrij van rechten).
+// toegeschreven en staan hier bewust niet in. In het Engels (klinkt het
+// sterkst; eigen weergave van de eeuwenoude, rechtenvrije originelen), Turkse
+// spreekwoorden in het Turks.
 
 import { parseDate } from './dates';
 
 export interface Quote {
-  nl: string;
-  tr: string;
+  text: string;
+  lang: 'en' | 'tr';
   who: string;
   src: string;
 }
 
 export const QUOTES: Quote[] = [
-  // ---- Marcus Aurelius, Overpeinzingen ----
-  {
-    nl: 'Je zou nu meteen uit het leven kunnen stappen. Laat dat bepalen wat je doet, zegt en denkt.',
-    tr: 'Şu an hayattan ayrılabilirsin. Ne yaptığını, ne söylediğini ve ne düşündüğünü buna göre belirle.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 2.11',
-  },
-  {
-    nl: 'Leef niet alsof je nog tienduizend jaar hebt. De dood hangt boven je. Zolang je leeft, zolang het kan: wees goed.',
-    tr: 'On bin yıl yaşayacakmış gibi yaşama. Ölüm tepende duruyor. Yaşadığın sürece, elindeyken: iyi ol.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 4.17',
-  },
-  {
-    nl: 'Bedenk hoe lang je dit al uitstelt. Er is een grens aan je tijd gesteld. Gebruik je hem niet, dan is hij weg, en jij ook, en hij komt nooit terug.',
-    tr: 'Bunu ne zamandır ertelediğini düşün. Zamanına bir sınır konmuş. Onu kullanmazsan geçip gider, sen de gidersin, ve bir daha geri gelmez.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 2.4',
-  },
-  {
-    nl: 'Heb je ’s ochtends moeite om op te staan, zeg dan tegen jezelf: ik sta op om het werk van een mens te doen.',
-    tr: 'Sabah kalkmakta zorlanıyorsan kendine şunu söyle: bir insanın işini yapmak için kalkıyorum.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 5.1',
-  },
-  {
-    nl: 'Praat niet langer over wat een goed mens is. Wees er een.',
-    tr: 'İyi bir insanın nasıl olması gerektiğini tartışmayı bırak. Öyle biri ol.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 10.16',
-  },
-  {
-    nl: 'Volmaakt karakter: elke dag leven alsof het je laatste is. Zonder onrust, zonder je te verdoven, zonder toneel.',
-    tr: 'Kusursuz karakter: her günü son günün gibi yaşamak. Telaşsız, uyuşmadan, rol yapmadan.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 7.69',
-  },
-  {
-    nl: 'Zit iets van buitenaf je dwars, dan is het niet dat ding zelf, maar jouw oordeel erover. En dat oordeel kun je nu meteen loslaten.',
-    tr: 'Dışarıdan bir şey canını sıkıyorsa, seni üzen o şeyin kendisi değil, onun hakkındaki yargındır. Ve o yargıyı şimdi bırakabilirsin.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 8.47',
-  },
-  {
-    nl: 'Zoals je gewoonlijk denkt, zo wordt je geest. De ziel neemt de kleur aan van haar gedachten.',
-    tr: 'Alışkanlık hâline gelen düşüncelerin neyse, zihnin de o olur. Ruh, düşüncelerinin rengine boyanır.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 5.16',
-  },
-  {
-    nl: 'Doe elke handeling alsof het de laatste van je leven is.',
-    tr: 'Her işi, hayatının son işiymiş gibi yap.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 2.5',
-  },
-  {
-    nl: 'Laat je niet verpletteren door het beeld van je hele leven. Vraag bij elke taak: wat is hier eigenlijk zo ondraaglijk?',
-    tr: 'Bütün hayatının resmi seni ezmesin. Her işte kendine sor: burada dayanılmaz olan ne?',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 8.36',
-  },
-  {
-    nl: 'Nergens trekt een mens zich rustiger terug dan in zijn eigen ziel.',
-    tr: 'İnsan hiçbir yere kendi ruhundan daha huzurlu çekilemez.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 4.3',
-  },
-  {
-    nl: 'De beste wraak is niet worden zoals degene die je onrecht deed.',
-    tr: 'En iyi intikam, sana kötülük edene benzememektir.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 6.6',
-  },
-  {
-    nl: 'We houden meer van onszelf dan van anderen, maar we geven meer om hun mening over ons dan om die van onszelf.',
-    tr: 'Kendimizi başkalarından çok severiz ama onların hakkımızdaki fikrini kendi fikrimizden daha çok önemseriz.',
-    who: 'Marcus Aurelius',
-    src: 'Overpeinzingen 12.4',
-  },
-
-  // ---- Seneca ----
-  {
-    nl: 'Het is niet zo dat we weinig tijd hebben. We verspillen er veel van.',
-    tr: 'Az zamanımız olduğu doğru değil. Zamanın çoğunu boşa harcıyoruz.',
-    who: 'Seneca',
-    src: 'Over de kortheid van het leven 1',
-  },
-  {
-    nl: 'Je leeft alsof je eeuwig leeft. Je verspilt tijd alsof er genoeg is, terwijl misschien juist de dag die je weggooit je laatste is.',
-    tr: 'Sonsuza dek yaşayacakmış gibi yaşıyorsun. Zamanı bolmuş gibi harcıyorsun; oysa belki de boşa geçirdiğin gün son günün.',
-    who: 'Seneca',
-    src: 'Over de kortheid van het leven 3',
-  },
-  {
-    nl: 'Het grootste obstakel voor het leven is verwachting: die hangt aan morgen en verliest vandaag.',
-    tr: 'Yaşamanın en büyük engeli beklentidir: yarına bağlanır ve bugünü kaybeder.',
-    who: 'Seneca',
-    src: 'Over de kortheid van het leven 9',
-  },
-  {
-    nl: 'Alles is van een ander. Alleen je tijd is echt van jou.',
-    tr: 'Her şey başkasınındır. Yalnızca zaman gerçekten senindir.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 1',
-  },
-  {
-    nl: 'Terwijl we uitstellen, rent het leven voorbij.',
-    tr: 'Biz erteledikçe hayat koşarak geçip gidiyor.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 1',
-  },
-  {
-    nl: 'Wie beseft dat hij elke dag een beetje sterft? Het grootste deel van de dood ligt al achter ons.',
-    tr: 'Her gün biraz öldüğünü kim fark ediyor? Ölümün büyük kısmı zaten geride kaldı.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 1',
-  },
-  {
-    nl: 'We lijden vaker in onze verbeelding dan in werkelijkheid.',
-    tr: 'Gerçekte olduğundan daha sık hayalimizde acı çekeriz.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 13',
-  },
-  {
-    nl: 'Wie overal is, is nergens.',
-    tr: 'Her yerde olan, hiçbir yerde değildir.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 2',
-  },
-  {
-    nl: 'Begin meteen te leven, en tel elke dag als een leven op zich.',
-    tr: 'Hemen yaşamaya başla ve her günü ayrı bir hayat say.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 101',
-  },
-  {
-    nl: 'Wie niet weet naar welke haven hij vaart, heeft aan geen enkele wind iets.',
-    tr: 'Hangi limana gittiğini bilmeyene hiçbir rüzgâr yardım etmez.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 71',
-  },
-  {
-    nl: 'We durven niet omdat het moeilijk is? Nee: het is moeilijk omdat we niet durven.',
-    tr: 'Zor olduğu için mi cesaret edemiyoruz? Hayır: cesaret etmediğimiz için zor.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 104',
-  },
-  {
-    nl: 'Je moet je ziel veranderen, niet de lucht boven je. Waar je ook heen reist, je neemt jezelf mee.',
-    tr: 'Değiştirmen gereken gökyüzü değil, ruhun. Nereye gidersen git, kendini de götürürsün.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 28',
-  },
-  {
-    nl: 'Wijsheid leert je te doen, niet te praten.',
-    tr: 'Hikmet sana konuşmayı değil, yapmayı öğretir.',
-    who: 'Seneca',
-    src: 'Brieven aan Lucilius 20',
-  },
-
-  // ---- Epictetus ----
-  {
-    nl: 'Hoe lang wacht je nog voordat je het beste van jezelf eist?',
-    tr: 'Kendinden en iyisini istemek için daha ne kadar bekleyeceksin?',
-    who: 'Epictetus',
-    src: 'Handboekje 51',
-  },
-  {
-    nl: 'Zeg eerst tegen jezelf wie je wilt zijn. Doe dan wat je moet doen.',
-    tr: 'Önce kendine kim olmak istediğini söyle. Sonra yapman gerekeni yap.',
-    who: 'Epictetus',
-    src: 'Gesprekken 3.23',
-  },
-  {
-    nl: 'Niets groots ontstaat in één keer. Ook een druiventros of een vijg niet.',
-    tr: 'Büyük hiçbir şey bir anda oluşmaz. Bir salkım üzüm ya da bir incir bile.',
-    who: 'Epictetus',
-    src: 'Gesprekken 1.15',
-  },
-  {
-    nl: 'Elke gewoonte groeit door de daden die erbij horen: lopen door te lopen, rennen door te rennen. Wil je ergens goed in worden, doe het dan.',
-    tr: 'Her alışkanlık ona uygun davranışlarla güçlenir: yürüyerek yürümek, koşarak koşmak. Bir şeyde iyi olmak istiyorsan, onu yap.',
-    who: 'Epictetus',
-    src: 'Gesprekken 2.18',
-  },
-  {
-    nl: 'Niet de dingen zelf maken mensen onrustig, maar hun oordeel over de dingen.',
-    tr: 'İnsanları huzursuz eden şeylerin kendisi değil, onlar hakkındaki yargılarıdır.',
-    who: 'Epictetus',
-    src: 'Handboekje 5',
-  },
-
-  // ---- Islamitische geleerden ----
-  {
-    nl: 'Mens, je bent niets anders dan een aantal dagen. Elke dag die voorbijgaat, neemt een deel van jou mee.',
-    tr: 'Ey Âdemoğlu, sen ancak birkaç günden ibaretsin. Her geçen gün, senden bir parça da gider.',
-    who: 'Hasan al-Basri',
-    src: 'Overgeleverd in Kitab az-Zuhd (Ahmad) en Hilyat al-Awliya',
-  },
-  {
-    nl: 'Elke dag roept: ik ben een nieuwe dag en morgen getuig ik over wat je in mij deed. Doe dus goed, want als ik voorbij ben, zie je me nooit meer terug.',
-    tr: 'Her gün şöyle seslenir: Ben yeni bir günüm ve yarın bende yaptıklarına şahitlik edeceğim. O hâlde iyilik yap; çünkü gittiğimde beni bir daha asla göremeyeceksin.',
-    who: 'Hasan al-Basri',
-    src: 'Overgeleverd in Hilyat al-Awliya (Abu Nu‘aym)',
-  },
-  {
-    nl: 'Tijd verspillen is erger dan de dood. De dood scheidt je van de wereld en haar mensen; tijdverspilling scheidt je van Allah en het hiernamaals.',
-    tr: 'Vakti boşa harcamak ölümden daha ağırdır. Ölüm seni dünyadan ve insanlardan ayırır; vakti boşa harcamak ise seni Allah’tan ve ahiretten ayırır.',
-    who: 'Ibn al-Qayyim',
-    src: 'al-Fawa’id',
-  },
-  {
-    nl: 'Het jaar is een boom, de maanden zijn de takken, de dagen de twijgen, de uren de bladeren en je ademhalingen de vruchten.',
-    tr: 'Yıl bir ağaçtır; aylar dalları, günler filizleri, saatler yaprakları, nefesler ise meyveleridir.',
-    who: 'Ibn al-Qayyim',
-    src: 'al-Fawa’id',
-  },
-  {
-    nl: 'Tijd is een zwaard: snijd jij er niet mee, dan snijdt het jou.',
-    tr: 'Vakit bir kılıçtır: sen onu kesmezsen o seni keser.',
-    who: 'Imam al-Shafi‘i',
-    src: 'Overgeleverd door Ibn al-Qayyim, al-Jawab al-Kafi',
-  },
-  {
-    nl: 'Kennis zonder daden is waanzin, en daden zonder kennis bestaan niet.',
-    tr: 'Amelsiz ilim deliliktir; ilimsiz amel ise olmaz.',
-    who: 'al-Ghazali',
-    src: 'Ayyuha’l-Walad (O jongen)',
-  },
-  {
-    nl: 'Reken jezelf af voordat je wordt afgerekend.',
-    tr: 'Hesaba çekilmeden önce kendinizi hesaba çekin.',
-    who: 'Umar ibn al-Khattab',
-    src: 'Overgeleverd bij at-Tirmidhi (bij nr. 2459)',
-  },
-  {
-    nl: 'Ik heb mensen gekend die zuiniger waren op hun tijd dan jullie op je geld.',
-    tr: 'Ben öyle insanlar gördüm ki vakitlerine, sizin paranıza düşkün olduğunuzdan daha düşkündüler.',
-    who: 'Hasan al-Basri',
-    src: 'Overgeleverd',
-  },
-
-  // ---- Andere wijzen ----
-  {
-    nl: 'Een fout maken en hem niet verbeteren: dát is pas een fout.',
-    tr: 'Hata yapıp onu düzeltmemek: asıl hata budur.',
-    who: 'Confucius',
-    src: 'Gesprekken (Analecten) 15.30',
-  },
-  {
-    nl: 'Een reis van duizend mijl begint bij de plek onder je voeten.',
-    tr: 'Bin millik yolculuk, ayağının altındaki yerden başlar.',
-    who: 'Laozi',
-    src: 'Tao Te Ching 64',
-  },
-  {
-    nl: 'We worden rechtvaardig door rechtvaardig te handelen, en moedig door moedig te handelen.',
-    tr: 'Adil davranarak adil, cesur davranarak cesur oluruz.',
-    who: 'Aristoteles',
-    src: 'Ethica Nicomachea, boek II',
-  },
-  {
-    nl: 'Een leven zonder onderzoek is het niet waard geleefd te worden.',
-    tr: 'Sorgulanmamış bir hayat yaşanmaya değmez.',
-    who: 'Socrates',
-    src: 'Plato, Apologie 38a',
-  },
-  {
-    nl: 'Hou je van het leven? Verspil dan geen tijd, want daar is het leven van gemaakt.',
-    tr: 'Hayatı seviyor musun? O zaman zamanı boşa harcama; çünkü hayat ondan yapılmıştır.',
-    who: 'Benjamin Franklin',
-    src: 'Poor Richard’s Almanack, 1746',
-  },
-  {
-    nl: 'Verloren tijd wordt nooit teruggevonden.',
-    tr: 'Kaybedilen zaman asla geri bulunmaz.',
-    who: 'Benjamin Franklin',
-    src: 'Poor Richard’s Almanack, 1748',
-  },
-
-  // ---- Turkse spreekwoorden ----
-  {
-    nl: 'Druppel voor druppel wordt het een meer.',
-    tr: 'Damlaya damlaya göl olur.',
-    who: 'Turks spreekwoord',
-    src: 'Atasözü',
-  },
-  {
-    nl: 'Schuif het werk van vandaag niet door naar morgen.',
-    tr: 'Bugünün işini yarına bırakma.',
-    who: 'Turks spreekwoord',
-    src: 'Atasözü',
-  },
-  {
-    nl: 'IJzer dat gebruikt wordt, glanst.',
-    tr: 'İşleyen demir ışıldar.',
-    who: 'Turks spreekwoord',
-    src: 'Atasözü',
-  },
-  {
-    nl: 'Een boom buig je zolang hij jong is.',
-    tr: 'Ağaç yaşken eğilir.',
-    who: 'Turks spreekwoord',
-    src: 'Atasözü',
-  },
-  {
-    nl: 'Geduld is bitter, maar de vrucht ervan is zoet.',
-    tr: 'Sabır acıdır, meyvesi tatlıdır.',
-    who: 'Turks spreekwoord',
-    src: 'Atasözü',
-  },
+  { text: 'You could leave life right now. Let that determine what you do and say and think.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 2.11' },
+  { text: 'Do not act as if you had ten thousand years to live. Death hangs over you. While you live, while it is in your power, be good.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 4.17' },
+  { text: 'Remember how long you have been putting this off. A limit has been set to your time. If you do not use it, it will be gone, and so will you, and it will never return.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 2.4' },
+  { text: 'At dawn, when you have trouble getting out of bed, tell yourself: I am rising to do the work of a human being.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 5.1' },
+  { text: 'No more talking about what a good man should be. Be one.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 10.16' },
+  { text: 'Perfection of character: to live each day as if it were your last, without frenzy, without apathy, without pretence.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 7.69' },
+  { text: 'If you are pained by anything external, it is not the thing itself that disturbs you, but your judgement of it. And it is in your power to wipe out that judgement now.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 8.47' },
+  { text: 'Such as your habitual thoughts are, such will be the character of your mind. The soul is dyed by its thoughts.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 5.16' },
+  { text: 'Do every act of your life as if it were your last.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 2.5' },
+  { text: 'Do not let the picture of your whole life crush you. Ask yourself at every task: what is so unbearable here?', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 8.36' },
+  { text: 'Nowhere can a man retreat into more quiet than into his own soul.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 4.3' },
+  { text: 'The best revenge is not to be like the one who wronged you.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 6.6' },
+  { text: 'We love ourselves more than anyone else, yet we care more about their opinion of us than our own.', lang: 'en', who: 'Marcus Aurelius', src: 'Meditations 12.4' },
+  { text: 'It is not that we have a short time to live, but that we waste much of it.', lang: 'en', who: 'Seneca', src: 'On the Shortness of Life 1' },
+  { text: 'You live as if you were destined to live forever. You squander time as if you had plenty, while that very day you give away may be your last.', lang: 'en', who: 'Seneca', src: 'On the Shortness of Life 3' },
+  { text: 'The greatest obstacle to living is expectation, which hangs on tomorrow and loses today.', lang: 'en', who: 'Seneca', src: 'On the Shortness of Life 9' },
+  { text: 'Everything else belongs to others. Time alone is ours.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 1' },
+  { text: 'While we postpone, life speeds by.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 1' },
+  { text: 'Who understands that he is dying every day? The greater part of death is already behind us.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 1' },
+  { text: 'We suffer more often in imagination than in reality.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 13' },
+  { text: 'Everywhere is nowhere.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 2' },
+  { text: 'Begin at once to live, and count each separate day as a separate life.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 101' },
+  { text: 'If a man does not know which harbour he is sailing for, no wind is the right wind.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 71' },
+  { text: 'It is not because things are difficult that we do not dare. It is because we do not dare that they are difficult.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 104' },
+  { text: 'You must change your soul, not the sky above you. Wherever you go, you take yourself with you.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 28' },
+  { text: 'Philosophy teaches us to act, not to talk.', lang: 'en', who: 'Seneca', src: 'Letters to Lucilius 20' },
+  { text: 'How long will you wait before you demand the best of yourself?', lang: 'en', who: 'Epictetus', src: 'Enchiridion 51' },
+  { text: 'First say to yourself what you would be, and then do what you have to do.', lang: 'en', who: 'Epictetus', src: 'Discourses 3.23' },
+  { text: 'No great thing is created suddenly, not even a bunch of grapes or a fig.', lang: 'en', who: 'Epictetus', src: 'Discourses 1.15' },
+  { text: 'Every habit grows stronger through its own actions: walking by walking, running by running. If you want to be good at something, do it.', lang: 'en', who: 'Epictetus', src: 'Discourses 2.18' },
+  { text: 'Men are disturbed not by things, but by their judgements about things.', lang: 'en', who: 'Epictetus', src: 'Enchiridion 5' },
+  { text: 'Son of Adam, you are nothing but a number of days. Whenever a day passes, a part of you is gone.', lang: 'en', who: 'Hasan al-Basri', src: 'Kitab az-Zuhd (Ahmad), Hilyat al-Awliya' },
+  { text: 'Every day calls out: I am a new day, and tomorrow I will testify to what you did in me. So do good, for once I am gone you will never see me again.', lang: 'en', who: 'Hasan al-Basri', src: 'Hilyat al-Awliya (Abu Nu‘aym)' },
+  { text: 'Wasting time is worse than death. Death cuts you off from the world and its people; wasting time cuts you off from Allah and the Hereafter.', lang: 'en', who: 'Ibn al-Qayyim', src: 'al-Fawa’id' },
+  { text: 'The year is a tree, the months its branches, the days its twigs, the hours its leaves, and your breaths its fruit.', lang: 'en', who: 'Ibn al-Qayyim', src: 'al-Fawa’id' },
+  { text: 'Time is a sword: if you do not cut it, it cuts you.', lang: 'en', who: 'Imam al-Shafi‘i', src: 'Reported by Ibn al-Qayyim, al-Jawab al-Kafi' },
+  { text: 'Knowledge without action is madness, and action without knowledge does not exist.', lang: 'en', who: 'al-Ghazali', src: 'Ayyuha’l-Walad (O Son)' },
+  { text: 'Hold yourselves to account before you are held to account.', lang: 'en', who: 'Umar ibn al-Khattab', src: 'Reported in at-Tirmidhi (at no. 2459)' },
+  { text: 'I have known people who guarded their time more closely than you guard your money.', lang: 'en', who: 'Hasan al-Basri', src: 'Reported' },
+  { text: 'To make a mistake and not correct it: that is the real mistake.', lang: 'en', who: 'Confucius', src: 'Analects 15.30' },
+  { text: 'A journey of a thousand miles begins beneath your feet.', lang: 'en', who: 'Laozi', src: 'Tao Te Ching 64' },
+  { text: 'We become just by doing just acts, and brave by doing brave acts.', lang: 'en', who: 'Aristoteles', src: 'Nicomachean Ethics, book II' },
+  { text: 'The unexamined life is not worth living.', lang: 'en', who: 'Socrates', src: 'Plato, Apology 38a' },
+  { text: 'Dost thou love life? Then do not squander time, for that\'s the stuff life is made of.', lang: 'en', who: 'Benjamin Franklin', src: 'Poor Richard’s Almanack, 1746' },
+  { text: 'Lost time is never found again.', lang: 'en', who: 'Benjamin Franklin', src: 'Poor Richard’s Almanack, 1748' },
+  { text: 'Damlaya damlaya göl olur.', lang: 'tr', who: 'Türk atasözü', src: '' },
+  { text: 'Bugünün işini yarına bırakma.', lang: 'tr', who: 'Türk atasözü', src: '' },
+  { text: 'İşleyen demir ışıldar.', lang: 'tr', who: 'Türk atasözü', src: '' },
+  { text: 'Ağaç yaşken eğilir.', lang: 'tr', who: 'Türk atasözü', src: '' },
+  { text: 'Sabır acıdır, meyvesi tatlıdır.', lang: 'tr', who: 'Türk atasözü', src: '' },
 ];
 
 // Vaste volgorde (geschud met een vaste seed), zodat je alle quotes één keer
