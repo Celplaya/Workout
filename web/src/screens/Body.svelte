@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IntervalCard from '../components/IntervalCard.svelte';
   import Spark from '../components/Spark.svelte';
   import { store } from '../lib/data.svelte';
   import { addDays, isoDate, longDate, parseDate, shortDate, weekStart, WEEKDAYS_SHORT } from '../lib/dates';
@@ -132,6 +133,8 @@
       </p>
     {/if}
   </section>
+
+  <IntervalCard {today} />
 
   <!-- This week -->
   <section>

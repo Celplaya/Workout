@@ -46,6 +46,8 @@
   let remUrl = $state('');
   let remTopic = $state('');
   let remToken = $state('');
+  let jEnabled = $state(true);
+  let jTime = $state('21:30');
   let remBusy = $state(false);
   let remMsg = $state('');
   let remOk = $state(false);
@@ -59,6 +61,8 @@
         remUrl = r.ntfy_url;
         remTopic = r.topic;
         remToken = r.token;
+        jEnabled = r.journal_time ? r.journal_enabled : true;
+        jTime = r.journal_time || '21:30';
       }
     })
     .catch(() => (remMsg = 'Herinnering niet bereikbaar (server nog niet herstart?).'))
@@ -82,6 +86,8 @@
           topic: remTopic.trim(),
           token: remToken.trim(),
           app_url: location.origin + '/',
+          journal_enabled: jEnabled,
+          journal_time: jTime,
         },
         rem?.id,
       );
@@ -97,13 +103,13 @@
     }
   }
 
-  async function testRem(week = false) {
+  async function testRem(week = false, journal = false) {
     if (!(await saveRem())) return;
     remBusy = true;
     try {
-      const r = await testReminder(week);
+      const r = await testReminder(week, journal);
       const n = r.open?.length ?? 0;
-      remMsg = week ? 'Weekoverzicht verstuurd.' : n ? `Testmelding verstuurd (${n} open).` : 'Testmelding verstuurd (alles af).';
+      remMsg = journal ? 'Dagboek-herinnering verstuurd.' : week ? 'Weekoverzicht verstuurd.' : n ? `Testmelding verstuurd (${n} open).` : 'Testmelding verstuurd (alles af).';
       remOk = true;
     } catch (e) {
       remMsg = 'Test mislukt: ' + errText(e);
@@ -311,6 +317,15 @@
       <button class="btn ghost small" onclick={() => testRem(true)} disabled={remBusy || !remUrl || !remTopic}>
         Weekoverzicht nu sturen (komt anders elke zondag)
       </button>
+      <div class="jrem stack">
+        <label class="toggle"><input type="checkbox" bind:checked={jEnabled} /> Dagboek-herinnering</label>
+        <p class="small muted">Heb je om deze tijd nog niets geschreven, dan krijg je de dagvraag als melding. Eén keer per dag.</p>
+        <div class="row-in">
+          <input class="field" type="time" bind:value={jTime} aria-label="Tijd dagboek-herinnering" />
+          <button class="btn" onclick={saveRem} disabled={remBusy}>Opslaan</button>
+          <button class="btn" onclick={() => testRem(false, true)} disabled={remBusy || !remUrl || !remTopic}>Test</button>
+        </div>
+      </div>
     {/if}
     {#if remMsg}<p class="small {remOk ? 'up' : 'down'}">{remMsg}</p>{/if}
   </div>
@@ -452,6 +467,20 @@
 </div>
 
 <style>
+  .jrem {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+  .row-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+  .row-in .btn {
+    width: auto;
+    padding: 0 16px;
+  }
   .shifts {
     display: grid;
     grid-template-columns: 2em minmax(0, 1fr) auto minmax(0, 1fr) auto;

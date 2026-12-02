@@ -22,6 +22,7 @@ const localYesterday = () => isoDate(addDays(new Date(), -1));
 
 export interface Penalty {
   id: string;
+  item_id: string;
   date: string;
   text: string;
   xp: number;
@@ -133,6 +134,8 @@ export interface Reminder {
   topic: string;
   token: string;
   app_url: string;
+  journal_enabled: boolean;
+  journal_time: string;
 }
 
 export async function getReminder(): Promise<Reminder | null> {
@@ -145,8 +148,8 @@ export async function saveReminder(r: Omit<Reminder, 'id' | 'user'>, id?: string
   return id ? pb.collection('reminders').update<Reminder>(id, body) : pb.collection('reminders').create<Reminder>(body);
 }
 
-export async function testReminder(week = false): Promise<{ open?: string[]; week?: unknown }> {
-  return pb.send('/api/journey/reminder-test', { method: 'POST', body: { week } });
+export async function testReminder(week = false, journal = false): Promise<{ open?: string[]; week?: unknown }> {
+  return pb.send('/api/journey/reminder-test', { method: 'POST', body: { week, journal } });
 }
 
 /**

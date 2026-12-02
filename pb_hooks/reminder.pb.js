@@ -1,8 +1,10 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Avondherinnering en weekoverzicht: elke 5 minuten kijken of het voor iemand
-// tijd is. Herinnering: één melding per dag, alleen als er nog iets open staat
-// en het geen vrije dag is. Weekoverzicht: op zondag op hetzelfde tijdstip.
+// Avondherinnering, dagboek-herinnering en weekoverzicht: elke 5 minuten kijken
+// of het voor iemand tijd is. Herinnering: één melding per dag, alleen als er
+// nog iets open staat en het geen vrije dag is. Dagboek: één melding (standaard
+// 21:30) als je die dag nog niets schreef. Weekoverzicht: zondag, zelfde tijd
+// als de herinnering.
 // Logica staat in reminder_lib.js (moet binnen elke callback geladen worden).
 
 cronAdd("journey-reminder", "*/5 * * * *", () => {
@@ -11,12 +13,26 @@ cronAdd("journey-reminder", "*/5 * * * *", () => {
   const now = time.nl(0);
   let list = [];
   try {
-    list = $app.findRecordsByFilter("reminders", "enabled = true", "", 100, 0);
+    list = $app.findRecordsByFilter("reminders", "enabled = true || journal_enabled = true", "", 100, 0);
   } catch (_) {
     return; // collectie nog niet aangemaakt
   }
   for (const rec of list) {
     const user = rec.getString("user");
+    try {
+      const jAt = rec.getString("journal_time") || "21:30";
+      if (rec.getBool("journal_enabled") && now.hm >= jAt && rec.getString("last_journal") !== now.date) {
+        if (!lib.wroteJournal($app, user, now.date)) {
+          const m = lib.composeJournal(now.date);
+          lib.send(rec, m.title, m.message, ["notebook"], "#/journal");
+        }
+        rec.set("last_journal", now.date);
+        $app.save(rec);
+      }
+    } catch (err) {
+      $app.logger().error("journey-reminder journal", "user", user, "error", String(err));
+    }
+    if (!rec.getBool("enabled")) continue;
     const at = rec.getString("time") || "20:00";
     if (now.hm < at) continue;
     try {
@@ -44,7 +60,8 @@ cronAdd("journey-reminder", "*/5 * * * *", () => {
 });
 
 // Testknop in Instellingen: stuurt meteen een melding met wat er nu open staat,
-// of (body.week = true) het weekoverzicht van de afgelopen 7 dagen.
+// (body.week = true) het weekoverzicht van de afgelopen 7 dagen, of
+// (body.journal = true) de dagboek-herinnering.
 routerAdd(
   "POST",
   "/api/journey/reminder-test",
@@ -58,6 +75,12 @@ routerAdd(
       throw new BadRequestError("Sla eerst je herinnering op.");
     }
     try {
+      if (body.journal) {
+        const time = require(`${__hooks}/time_lib.js`);
+        const m = lib.composeJournal(time.nl(0).date);
+        lib.send(rec, "Test: " + m.title, m.message, ["notebook"], "#/journal");
+        return e.json(200, { journal: true });
+      }
       if (body.week) {
         const w = lib.weekSummary($app, e.auth.id);
         const m = lib.composeWeek(w);

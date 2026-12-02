@@ -48,11 +48,19 @@ function openItems(app, userId) {
   const isOff = days.offDays(app, userId);
   const open = [];
 
+  // Mini-versies ("Kleiner maken?" in de app) noemen we erbij.
+  let mini = {};
+  try {
+    const st = app.findFirstRecordByFilter("journey_state", "owner = {:u}", { u: userId });
+    mini = (jsonField(st, "data") || {}).mini || {};
+  } catch (_) {}
+
   const goals = app.findRecordsByFilter("items", "owner = {:u} && type = 'dagelijks'", "created", 200, 0, { u: userId });
   for (const g of goals) {
     if (isOff(local.date, g.getString("text"))) continue;
     const done = g.getBool("completed") && g.getString("last_completed_date") === local.date;
-    if (!done) open.push(g.getString("text"));
+    const m = mini[g.id] && mini[g.id].text;
+    if (!done) open.push(g.getString("text") + (m ? ` (of mini: ${m})` : ""));
   }
 
   try {
@@ -77,6 +85,24 @@ function openItems(app, userId) {
   } catch (_) {}
 
   return open;
+}
+
+// ---- dagboek ----
+
+// Heeft deze gebruiker op `date` al iets in zijn dagboek geschreven?
+function wroteJournal(app, userId, date) {
+  try {
+    const st = app.findFirstRecordByFilter("journey_state", "owner = {:u}", { u: userId });
+    const entries = (jsonField(st, "data") || {}).entries || [];
+    return entries.some((e) => e && e.date === date && (String(e.content || "").trim() || String(e.title || "").trim()));
+  } catch (_) {
+    return false;
+  }
+}
+
+function composeJournal(date) {
+  const prompt = require(`${__hooks}/journal_lib.js`).promptFor(date);
+  return { title: "Dagboek: nog niets geschreven vandaag", message: prompt + "\nEven 5 minuten, meer hoeft niet." };
 }
 
 // ---- weekoverzicht ----
@@ -151,7 +177,7 @@ function composeWeek(w) {
 }
 
 // Verstuurt via ntfy (JSON-publicatie, zodat Nederlandse tekens goed gaan).
-function send(rec, title, message, tags) {
+function send(rec, title, message, tags, path) {
   const base = String(rec.getString("ntfy_url") || "").replace(/\/+$/, "");
   const topic = rec.getString("topic");
   if (!base || !topic) throw new Error("ntfy-adres of topic ontbreekt");
@@ -160,7 +186,7 @@ function send(rec, title, message, tags) {
   if (token) headers.Authorization = "Bearer " + token;
   const body = { topic: topic, title: title, message: message, tags: tags || ["dart"], priority: 4 };
   const click = rec.getString("app_url");
-  if (click) body.click = click;
+  if (click) body.click = click.replace(/\/+$/, "") + "/" + (path || "");
   const res = $http.send({ url: base, method: "POST", body: JSON.stringify(body), headers: headers, timeout: 15 });
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw new Error("ntfy gaf " + res.statusCode + ": " + toString(res.body).slice(0, 200));
@@ -174,4 +200,4 @@ function compose(open) {
   };
 }
 
-module.exports = { amsterdamNow, openItems, send, compose, weekSummary, composeWeek, isRestDay };
+module.exports = { amsterdamNow, openItems, send, compose, weekSummary, composeWeek, isRestDay, wroteJournal, composeJournal };

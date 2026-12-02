@@ -7,7 +7,7 @@
 // gemist. Kun je het vóór of na je dienst nog halen, dan telt het gewoon.
 //
 // Deze module draait op twee plekken met precies dezelfde code: in de app, en
-// gebundeld (scripts/build-prayer-lib.mjs → pb_hooks/prayer_lib.js) op de
+// gebundeld (web/scripts/build-hook-libs.mjs → pb_hooks/prayer_lib.js) op de
 // server voor straffen, reeksen en de herinnering. Tijden: Diyanet-methode
 // ("Turkey" in adhan) voor Soest, in Nederlandse tijd.
 

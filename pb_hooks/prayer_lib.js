@@ -1,4 +1,4 @@
-// GEGENEREERD door scripts/build-prayer-lib.mjs uit web/src/lib/prayer-windows.ts — niet met de hand aanpassen.
+// GEGENEREERD door web/scripts/build-hook-libs.mjs uit web/src/lib/prayer-windows.ts — niet met de hand aanpassen.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

@@ -131,3 +131,66 @@ export function buildupWeek(today = isoDate(), from = BUILDUP_FROM): number {
   const days = Math.round((parseDate(today).getTime() - parseDate(from).getTime()) / 86_400_000);
   return days < 0 ? 0 : Math.floor(days / 7) + 1;
 }
+
+// ---------- 4×4 op donderdag ----------
+
+/** Zoveel weken achter elkaar je Zone 2 op schema vóór een 4×4 (plan: ± 6–8 weken). */
+export const INTERVAL_BASE_WEEKS = 6;
+
+export interface IntervalCheck {
+  /** true = 4×4 mag, false = Zone 2 doen, null = te weinig gegevens (dan ook Zone 2). */
+  go: boolean | null;
+  title: string;
+  reasons: string[];
+  /** Afgeronde weken op rij met genoeg Zone 2-sessies volgens de opbouw. */
+  baseWeeks: number;
+}
+
+/**
+ * Mag de Zone 2-sessie van donderdag een Norwegian 4×4 worden? Alle drie moeten kloppen:
+ * 1. minstens INTERVAL_BASE_WEEKS afgeronde weken op rij je Zone 2-sessies gehaald (opbouw uit het plan);
+ * 2. HRV-trend (7-daags gemiddelde) op of boven de onderkant van je basislijn;
+ * 3. herstel van vandaag "Normaal trainen" (HRV-status, rusthartslag, slaap).
+ */
+export function intervalCheck(daily: Daily[], activities: Activity[], today = isoDate(), from = BUILDUP_FROM): IntervalCheck {
+  const reasons: string[] = [];
+
+  // 1. Zone 2-basis: afgeronde weken (vóór deze week), vanaf de week van de start.
+  const thisMonday = parseDate(weekStart(parseDate(today)));
+  const firstMonday = parseDate(weekStart(parseDate(from)));
+  const done = Math.max(0, Math.round((thisMonday.getTime() - firstMonday.getTime()) / (7 * 86_400_000)));
+  const weeks = done ? cardioWeeks(activities, done + 1, parseDate(today)).slice(0, -1) : [];
+  let baseWeeks = 0;
+  for (let i = weeks.length - 1; i >= 0; i--) {
+    const step = BUILDUP[Math.max(0, buildupStep(weeks[i].start, from))];
+    if (weeks[i].sessions >= step.sessions) baseWeeks++;
+    else break;
+  }
+  const baseOk = baseWeeks >= INTERVAL_BASE_WEEKS;
+  reasons.push(baseOk ? `Zone 2-basis: ${baseWeeks} weken op schema` : `Zone 2-basis: ${baseWeeks} van ${INTERVAL_BASE_WEEKS} weken op schema`);
+
+  // 2. HRV-trend t.o.v. je basislijn.
+  const rec = recovery(daily, today);
+  const d = rec.day;
+  let trendOk: boolean | null = null;
+  if (d && !rec.stale && d.hrv_weekly > 0 && d.hrv_low > 0) {
+    trendOk = d.hrv_weekly >= d.hrv_low;
+    reasons.push(trendOk ? `HRV-trend ${d.hrv_weekly} ms, binnen je basislijn` : `HRV-trend ${d.hrv_weekly} ms, onder je basislijn (${d.hrv_low}–${d.hrv_high})`);
+  } else {
+    reasons.push('Geen HRV-trend van vannacht');
+  }
+
+  // 3. Herstel van vandaag.
+  const recOk = rec.verdict === 'go';
+  if (rec.verdict !== 'unknown') reasons.push(recOk ? 'Herstel: normaal trainen' : `Herstel: ${rec.title.toLowerCase()}`);
+
+  const go: boolean | null = !baseOk || trendOk === false || (rec.verdict !== 'go' && rec.verdict !== 'unknown') ? false : trendOk === null || rec.verdict === 'unknown' ? null : true;
+  const title = go
+    ? '4×4 mag'
+    : !baseOk
+      ? 'Nog geen 4×4: eerst je Zone 2-basis'
+      : go === null
+        ? 'Geen gegevens van vannacht: doe Zone 2'
+        : 'Geen 4×4: herstel eerst, doe Zone 2';
+  return { go, title, reasons, baseWeeks };
+}

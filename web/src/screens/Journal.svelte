@@ -11,7 +11,11 @@
     DAILY_GOAL_XP,
     MAX_DAILY_GOALS,
     MOODS,
+    byMonth,
     countWords,
+    onThisDay,
+    searchEntries,
+    snippet,
     dailyGoalsFor,
     longDateNl,
     promptFor,
@@ -185,8 +189,17 @@
     });
   }
 
-  // ---- terugkijken ----
+  // ---- terugkijken: maandbubbels, zoeken, op deze dag ----
   let openEntry = $state<string | null>(null);
+  let query = $state('');
+  const months = $derived(byMonth(entries));
+  const found = $derived(searchEntries(entries, query));
+  const memories = $derived(onThisDay(entries, today));
+  // De nieuwste maand staat open; tikken klapt een maand open of dicht.
+  let toggled = $state<Record<string, boolean>>({});
+  const monthOpen = (key: string) => (key === months[0]?.key) !== !!toggled[key];
+  const toggleMonth = (key: string) => (toggled = { ...toggled, [key]: !toggled[key] });
+  const headline = (e: JournalEntry) => e.title.trim() || e.content.trim().split('\n')[0].slice(0, 60) || 'Zonder titel';
   const achievedOn = (date: string) => ({
     dailies: store.items.filter((i) => i.type === 'dagelijks' && i.last_completed_date === date),
     milestones: store.items.filter((i) => i.type !== 'dagelijks' && i.completed && i.completed_at.slice(0, 10) === date),
@@ -212,6 +225,32 @@
   );
   const maxCat = $derived(Math.max(1, ...catRows.map((c) => c.xp)));
 </script>
+
+{#snippet entryRow(e: JournalEntry, q: string)}
+  {@const open = openEntry === e.id}
+  <button class="entry-head" onclick={() => (openEntry = open ? null : e.id)} aria-expanded={open}>
+    <span class="emoji">{e.mood}</span>
+    <span class="grow">
+      <span class="small muted">{shortDateNl(e.date)}{e.date.slice(0, 4) !== today.slice(0, 4) ? ' ' + e.date.slice(0, 4) : ''}</span>
+      <span class="e-title">{headline(e)}</span>
+      {#if q && !open}
+        {@const sn = snippet(e.content, q)}
+        <span class="small muted sn">{sn.before}<mark>{sn.hit}</mark>{sn.after}</span>
+      {/if}
+    </span>
+    <span class="small muted num">{e.wordCount} w</span>
+  </button>
+  {#if open}
+    <p class="e-content">{e.content}</p>
+    {@const a = achievedOn(e.date)}
+    {#if a.dailies.length || a.milestones.length}
+      <div class="achieved small muted">
+        {#each a.milestones as m (m.id)}<span class="chip accent">🏆 {m.text}</span>{/each}
+        {#each a.dailies as d (d.id)}<span class="chip">✓ {d.text}</span>{/each}
+      </div>
+    {/if}
+  {/if}
+{/snippet}
 
 <div class="page">
   <JourneyNav />
@@ -294,31 +333,49 @@
       {/if}
     </section>
   {:else if mode === 'entries'}
-    {#each entries as e (e.id)}
-      {@const open = openEntry === e.id}
-      <section class="card stack entry">
-        <button class="entry-head" onclick={() => (openEntry = open ? null : e.id)}>
-          <span class="emoji">{e.mood}</span>
-          <span class="grow">
-            <span class="small muted">{shortDateNl(e.date)}</span>
-            <span class="e-title">{e.title}</span>
-          </span>
-          <span class="small muted num">{e.wordCount} w</span>
-        </button>
-        {#if open}
-          <p class="e-content">{e.content}</p>
-          {@const a = achievedOn(e.date)}
-          {#if a.dailies.length || a.milestones.length}
-            <div class="achieved small muted">
-              {#each a.milestones as m (m.id)}<span class="chip accent">🏆 {m.text}</span>{/each}
-              {#each a.dailies as d (d.id)}<span class="chip">✓ {d.text}</span>{/each}
+    <input class="field search" type="search" bind:value={query} placeholder="🔍 Zoek in je dagboek" aria-label="Zoek in je dagboek" />
+
+    {#if query.trim()}
+      <span class="small muted">{found.length} {found.length === 1 ? 'stukje' : 'stukjes'} gevonden</span>
+      {#each found as e (e.id)}
+        <section class="card stack">{@render entryRow(e, query)}</section>
+      {/each}
+    {:else}
+      {#if memories.length}
+        <section class="card stack mem">
+          <span class="eyebrow">Op deze dag</span>
+          {#each memories as m (m.label)}
+            <div class="stack">
+              <span class="small accent-text">{m.label}</span>
+              {@render entryRow(m.entry, '')}
+            </div>
+          {/each}
+        </section>
+      {/if}
+
+      {#each months as g (g.key)}
+        {@const open = monthOpen(g.key)}
+        <section class="card month" class:open>
+          <button class="m-head" onclick={() => toggleMonth(g.key)} aria-expanded={open}>
+            <span class="grow">
+              <span class="m-title">{g.label}</span>
+              <span class="small muted num">{g.entries.length} {g.entries.length === 1 ? 'stukje' : 'stukjes'} · {g.words.toLocaleString('nl-NL')} woorden</span>
+            </span>
+            <span class="m-moods" aria-hidden="true">{g.entries.slice(0, 8).map((e) => e.mood).join('')}</span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          {#if open}
+            <div class="m-list">
+              {#each g.entries as e (e.id)}
+                <div class="m-item">{@render entryRow(e, '')}</div>
+              {/each}
             </div>
           {/if}
-        {/if}
-      </section>
-    {:else}
-      <div class="card empty">Nog niks geschreven. Begin bij Schrijven.</div>
-    {/each}
+        </section>
+      {:else}
+        <div class="card empty">Nog niks geschreven. Begin bij Schrijven.</div>
+      {/each}
+    {/if}
   {:else}
     <section class="card hero">
       <Character {stage} size={88} />
@@ -546,6 +603,69 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .search {
+    width: 100%;
+  }
+  .mem {
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .accent-text {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .month {
+    padding: 0;
+    overflow: hidden;
+  }
+  .m-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    text-align: left;
+  }
+  .m-title {
+    font-size: 18px;
+    font-weight: 800;
+    text-transform: capitalize;
+  }
+  .m-moods {
+    font-size: 14px;
+    letter-spacing: -2px;
+    max-width: 40%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .chev {
+    color: var(--muted);
+    font-size: 22px;
+    transition: transform 0.15s;
+  }
+  .month.open .chev {
+    transform: rotate(90deg);
+  }
+  .m-list {
+    border-top: 1px solid var(--line);
+  }
+  .m-item {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .m-item + .m-item {
+    border-top: 1px solid var(--line);
+  }
+  .sn {
+    display: block;
+    margin-top: 2px;
+  }
+  mark {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--text);
+    border-radius: 3px;
   }
   .e-content {
     margin: 0;

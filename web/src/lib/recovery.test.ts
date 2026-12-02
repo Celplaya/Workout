@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildupStep, buildupWeek, cardioWeeks, recovery } from './recovery';
+import { addDays, isoDate, parseDate } from './dates';
+import { buildupStep, buildupWeek, cardioWeeks, intervalCheck, recovery } from './recovery';
 import type { Activity, Daily } from './types';
 
 const day = (date: string, o: Partial<Daily> = {}): Daily => ({
@@ -64,5 +65,32 @@ describe('cardio', () => {
     expect(buildupStep('2026-11-30')).toBe(1);
     expect(buildupStep('2027-03-01')).toBe(3);
     expect(buildupWeek('2026-11-24')).toBe(2);
+  });
+});
+
+
+describe('4×4 op donderdag', () => {
+  const day = (date: string, o: Partial<Daily> = {}): Daily =>
+    ({ id: date, user: 'u', date, resting_hr: 50, hrv: 60, hrv_weekly: 58, hrv_low: 50, hrv_high: 70, hrv_status: 'BALANCED', sleep_minutes: 450, sleep_score: 80, battery_high: 0, battery_low: 0, stress: 0, steps: 0, vo2max: 0, readiness: 0, synced: 0, ...o }) as Daily;
+  const walk = (date: string): Activity => ({ id: date, user: 'u', date, type: 'walking', minutes: 30, avg_hr: 120, z2: 25 }) as unknown as Activity;
+  // twee sessies per week vanaf 16 nov 2026 (week 1–2 vraagt er 1, daarna 2)
+  const acts = (weeks: number) => Array.from({ length: weeks }, (_, w) => [0, 3].map((dd) => walk(isoDate(addDays(parseDate('2026-11-16'), w * 7 + dd))))).flat();
+  const nights = (to: string, o: Partial<Daily> = {}) => Array.from({ length: 8 }, (_, i) => day(isoDate(addDays(parseDate(to), i - 7)), o));
+
+  it('nog geen 6 weken basis: geen 4×4', () => {
+    const r = intervalCheck(nights('2026-12-03'), acts(3), '2026-12-03');
+    expect(r.go).toBe(false);
+    expect(r.baseWeeks).toBe(2);
+  });
+  it('basis, HRV-trend en herstel goed: ja', () => {
+    const r = intervalCheck(nights('2027-01-07'), acts(8), '2027-01-07');
+    expect(r.baseWeeks).toBe(7);
+    expect(r.go).toBe(true);
+  });
+  it('HRV-trend onder je basislijn: nee', () => {
+    expect(intervalCheck(nights('2027-01-07', { hrv_weekly: 45 }), acts(8), '2027-01-07').go).toBe(false);
+  });
+  it('geen gegevens van vannacht: geen ja', () => {
+    expect(intervalCheck(nights('2027-01-04'), acts(8), '2027-01-07').go).not.toBe(true);
   });
 });

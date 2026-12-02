@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import IntervalCard from '../components/IntervalCard.svelte';
+  import ShrinkCard from '../components/ShrinkCard.svelte';
   import SyncDot from '../components/SyncDot.svelte';
   import { isoDate, longDate, weekdayOf } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
@@ -24,6 +26,7 @@
       doneToday: isDoneToday(i, now),
       streak: effectiveStreak(i, now),
       atWork: excusedItem(date, i.text) && !isDoneToday(i, now),
+      mini: (store.journey_state[0]?.data?.mini as Record<string, { text: string }> | undefined)?.[i.id]?.text ?? '',
     })),
   );
   loadWork();
@@ -200,6 +203,10 @@
     </section>
   {/if}
 
+  <ShrinkCard {penalties} today={date} />
+
+  {#if weekdayOf(now) === 4 && !restToday}<IntervalCard today={date} compact />{/if}
+
   {#if focus}
     <section class="card stack north">
       <span class="eyebrow">Waar je het voor doet</span>
@@ -261,7 +268,7 @@
     {#each goals as g (g.id)}
       <button class="goal" class:done={g.doneToday} onclick={() => toggle(g.id)}>
         <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
-        <span class="text">{g.text}</span>
+        <span class="text">{g.text}{#if g.mini && !g.doneToday}<span class="mini">mini: {g.mini} telt ook</span>{/if}</span>
         {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
         {#if g.streak > 1}<span class="small muted num">🔥 {g.streak}</span>{/if}
       </button>
@@ -307,6 +314,11 @@
 </div>
 
 <style>
+  .mini {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+  }
   .tools {
     display: flex;
     align-items: center;

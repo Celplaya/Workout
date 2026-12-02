@@ -16,7 +16,8 @@
     trackFor,
     xpByCategory,
   } from '../lib/goals';
-  import { focusFrom, journeyRecord } from '../lib/hub';
+  import { focusFrom, journeyRecord, updateJourneyData } from '../lib/hub';
+  import { withoutMini, type ShrinkData } from '../lib/shrink';
   import { clock } from '../lib/timers.svelte';
   import type { Item } from '../lib/types';
   import { excusedItem, loadWork } from '../lib/work.svelte';
@@ -44,6 +45,9 @@
   loadWork();
   const atWork = (i: Item) => !isDoneToday(i, now) && excusedItem(isoDate(now), i.text);
   const dailyNeeded = $derived(daily.filter((i) => !atWork(i)).length);
+  // Mini-versies (kaart "Kleiner maken?" op Vandaag): tellen ook als gedaan.
+  const minis = $derived(((store.journey_state[0]?.data ?? {}) as ShrinkData).mini ?? {});
+  const dropMini = (id: string) => updateJourneyData((d) => withoutMini(d, id));
 
   const endGoals = $derived(items.filter((i) => i.type === 'einddoel'));
   const trophies = $derived(items.filter((i) => i.type === 'trofee'));
@@ -109,6 +113,12 @@
         {#if streak > 0}<span class="pill">🔥 {streak}</span>{/if}
         <span class="pill xp">{item.xp_value} XP</span>
       </button>
+      {#if minis[item.id]}
+        <div class="mini-row small muted">
+          <span>🧩 mini: {minis[item.id].text} telt ook</span>
+          <button class="mini-x" onclick={() => dropMini(item.id)}>weghalen</button>
+        </div>
+      {/if}
     {:else}
       <p class="small muted">Nog geen dagelijkse doelen. Voeg ze toe onder Beheren.</p>
     {/each}
@@ -187,6 +197,17 @@
 </div>
 
 <style>
+  .mini-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 0 6px 40px;
+    margin-top: -6px;
+  }
+  .mini-x {
+    color: var(--muted);
+    text-decoration: underline;
+  }
   .hero {
     display: flex;
     gap: 16px;
