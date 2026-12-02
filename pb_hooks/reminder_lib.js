@@ -344,7 +344,7 @@ function monthReport(app, userId, ym) {
   else if (!prev || !diffs.length) lines.push("Nog te weinig gegevens om met vorige maand te vergelijken.");
   else if (!better && !worse) lines.push("Ongeveer gelijk aan vorige maand.");
   if (cur.worst && cur.worstCount >= 3) lines.push(`Werkpunt: ${cur.worst} (${cur.worstCount}× gemist). Maak het kleiner of koppel het aan iets vasts.`);
-  else if (worse) lines.push(`Werkpunt: ${worse.label.toLowerCase()} weer omhoog krijgen.`);
+  else if (worse) lines.push(`Werkpunt: ${worse.label} weer omhoog krijgen.`);
   return { month: ym, name: monthName(ym), cur: cur, prev: prev, metrics: metrics.map((m) => ({ label: m.label, unit: m.unit, cur: m.cur, prev: m.prev })), lines: lines };
 }
 
