@@ -1,11 +1,10 @@
 <script lang="ts">
   // 7-dagen-experiment (lib/experiment.ts). Op Vandaag: lopend experiment afvinken
   // en na 7 dagen kiezen. Met `starter` (Journey → Doelen) ook een nieuw starten.
-  import { save, store } from '../lib/data.svelte';
-  import { previewXp } from '../lib/goals';
+  import { addDailyGoal } from '../lib/add-goal';
+  import { store } from '../lib/data.svelte';
   import { updateJourneyData } from '../lib/hub';
   import { newId } from '../lib/id';
-  import { userId } from '../lib/pb';
   import { showToast } from '../lib/toast.svelte';
   import {
     EXPERIMENT_DAYS,
@@ -50,31 +49,10 @@
     if (!exp) return;
     busy = true;
     const { id, text } = exp;
-    const category = store.categories[0]?.id;
-    if (category) {
-      await save('items', {
-        id: newId(),
-        owner: userId(),
-        category,
-        text,
-        type: 'dagelijks',
-        difficulty: 'makkelijk',
-        completed: false,
-        completed_at: '',
-        total_xp_earned: 0,
-        last_completed_date: '',
-        completion_count: 0,
-        streak_count: 0,
-        repeatable: false,
-        linked_trophy: '',
-        step_order: 0,
-        track_label: '',
-        xp_value: previewXp('dagelijks', 'makkelijk'),
-      });
-    }
+    const ok = await addDailyGoal(text);
     await updateJourneyData((d) => finish(d, id, 'kept', today));
     busy = false;
-    showToast(category ? `"${text}" is nu een dagelijks doel` : 'Gehouden (maak eerst een categorie aan voor het doel)');
+    showToast(ok ? `"${text}" is nu een dagelijks doel` : 'Gehouden (maak eerst een categorie aan voor het doel)');
   }
   async function stop() {
     if (!exp) return;

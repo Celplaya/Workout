@@ -34,6 +34,11 @@
     })),
   );
   loadWork();
+  // Overzicht: open doelen bovenaan, gedane ingeklapt; gisteren gemist ingeklapt.
+  const openGoals = $derived(goals.filter((g) => !g.doneToday));
+  const doneGoals = $derived(goals.filter((g) => g.doneToday));
+  let showDone = $state(false);
+  let showMissed = $state(false);
   const jdata = $derived((store.journey_state[0]?.data ?? {}) as WeekReviewData);
   const weekFocus = $derived(focusThisWeek(jdata, date));
   const reviewDue = $derived(reviewWeek(jdata, date));
@@ -170,6 +175,15 @@
   );
 </script>
 
+{#snippet goalRow(g: (typeof goals)[number])}
+  <button class="goal" class:done={g.doneToday} onclick={() => toggle(g.id)}>
+    <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
+    <span class="text">{g.text}{#if g.mini && !g.doneToday}<span class="mini">mini: {g.mini} telt ook</span>{/if}</span>
+    {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
+    {#if g.streak > 1}<span class="small num" class:muted={!(g.streak >= 3 && g.streak >= g.best)} class:rec={g.streak >= 3 && g.streak >= g.best}>🔥 {g.streak}{g.streak >= 3 && g.streak >= g.best ? ' record' : ''}</span>{/if}
+  </button>
+{/snippet}
+
 <div class="page">
   <div class="header">
     <span class="eyebrow">{longDate(now)}</span>
@@ -199,18 +213,21 @@
 
   {#if missedYesterday.length}
     <section class="card stack missed">
-      <div class="spread">
-        <span class="eyebrow down">Gisteren gemist</span>
+      <button class="missed-head" onclick={() => (showMissed = !showMissed)} aria-expanded={showMissed}>
+        <span class="eyebrow down">Gisteren {missedYesterday.length} gemist</span>
         <span class="chip lost num">−{missedXp} XP</span>
-      </div>
-      {#each missedYesterday as p (p.id)}
-        <div class="spread small">
-          <span>✗ {p.text}</span>
-          {#if p.streak_lost > 1}<span class="muted">reeks van {p.streak_lost} kwijt</span>{/if}
-        </div>
-      {/each}
-      {#if missedWeek > missedYesterday.length}
-        <span class="small muted">Deze week {missedWeek} keer een doel gemist.</span>
+        <span class="chev" class:open={showMissed} aria-hidden="true">›</span>
+      </button>
+      {#if showMissed}
+        {#each missedYesterday as p (p.id)}
+          <div class="spread small">
+            <span>✗ {p.text}</span>
+            {#if p.streak_lost > 1}<span class="muted">reeks van {p.streak_lost} kwijt</span>{/if}
+          </div>
+        {/each}
+        {#if missedWeek > missedYesterday.length}
+          <span class="small muted">Deze week {missedWeek} keer een doel gemist.</span>
+        {/if}
       {/if}
     </section>
   {/if}
@@ -280,67 +297,124 @@
   <section class="card stack">
     <div class="spread">
       <span class="eyebrow">Doelen</span>
-      <span class="small muted num">{weekPct != null ? `Week ${weekPct}% · ` : ''}{xpTotal} XP</span>
+      <span class="small muted num">{openGoals.length} open · {xpTotal} XP</span>
     </div>
     {#if beatTarget != null}
       <div class="beat" class:ok={weekPct != null && weekPct >= beatTarget}>
-        <span>⚔️ Versla vorige week: <b>{lastPct}%</b> → doel <b>{beatTarget}%</b></span>
-        <span class="num">{weekPct != null ? `nu ${weekPct}%${weekPct >= beatTarget ? ' ✓' : ''}` : 'nog niks'}</span>
+        <span>⚔️ Versla vorige week ({lastPct}%)</span>
+        <span class="num">{weekPct != null ? `${weekPct}% / ${beatTarget}%${weekPct >= beatTarget ? ' ✓' : ''}` : `doel ${beatTarget}%`}</span>
       </div>
     {/if}
     {#if journeyError}<p class="small down">{journeyError}</p>{/if}
     {#if !goals.length}
       <p class="small muted">Nog geen dagelijkse doelen. Maak ze aan in Journey.</p>
     {/if}
-    {#each goals as g (g.id)}
-      <button class="goal" class:done={g.doneToday} onclick={() => toggle(g.id)}>
-        <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
-        <span class="text">{g.text}{#if g.mini && !g.doneToday}<span class="mini">mini: {g.mini} telt ook</span>{/if}</span>
-        {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
-        {#if g.streak > 1}<span class="small num" class:muted={!(g.streak >= 3 && g.streak >= g.best)} class:rec={g.streak >= 3 && g.streak >= g.best}>🔥 {g.streak}{g.streak >= 3 && g.streak >= g.best ? ' record' : ''}</span>{/if}
-      </button>
+    {#each openGoals as g (g.id)}
+      {@render goalRow(g)}
     {/each}
+    {#if openGoals.length === 0 && goals.length}<p class="small accent-text">Alle doelen van vandaag gedaan 🎉</p>{/if}
+    {#if doneGoals.length}
+      <button class="done-toggle small muted" onclick={() => (showDone = !showDone)} aria-expanded={showDone}>
+        ✓ Gedaan ({doneGoals.length}) <span class="chev" class:open={showDone} aria-hidden="true">›</span>
+      </button>
+      {#if showDone}
+        {#each doneGoals as g (g.id)}
+          {@render goalRow(g)}
+        {/each}
+      {/if}
+    {/if}
     <div class="two-links">
       <button class="btn ghost small" onclick={() => go('journey')}>Naar Journey ›</button>
       {#if !restToday}<button class="btn ghost small" onclick={takeRestDay}>Vrije dag nemen</button>{/if}
     </div>
   </section>
 
-  <button class="card stack tile" onclick={() => go('learn')}>
-    <div class="spread">
-      <span class="eyebrow">Les van vandaag</span>
-      <span class={lessonRead ? 'chip accent' : 'chip'}>{lessonRead ? 'Gelezen ✓' : 'Open'}</span>
-    </div>
-    <span class="big">{verse ? verseRef(verse) : '…'}</span>
-    <span class="small muted">Koranvers en hadith van de dag</span>
-  </button>
-
-  <button class="card stack tile" onclick={() => go('words')}>
-    <div class="spread">
-      <span class="eyebrow">Woorden</span>
-      {#if words && words.german >= WORDS_MIN}<span class="chip accent">Gehaald ✓</span>{/if}
-    </div>
-    {#if words}
-      <span class="big num">{words.german} / {WORDS_MIN} <span class="muted small">Duitse kaarten</span></span>
-      <div class="bar"><span style:width={Math.min(100, (words.german / WORDS_MIN) * 100) + '%'}></span></div>
-    {:else if wordsLoaded}
-      <span class="small muted">Nog geen voortgang. Open Woorden om te beginnen.</span>
-    {:else}
-      <span class="small muted">…</span>
-    {/if}
-  </button>
-
-  <button class="card stack tile" onclick={() => go(store.active ? 'session' : 'training')}>
-    <div class="spread">
-      <span class="eyebrow">Training</span>
-      {#if trained}<span class="chip accent">Gedaan ✓</span>{:else if store.active}<span class="chip">Bezig</span>{/if}
-    </div>
-    <span class="big">{day ? (day.kind === 'rest' ? 'Rustdag' : day.name) : 'Geen schema'}</span>
-    {#if trainingOpen && !store.active}<span class="small muted">Tik om te starten</span>{/if}
-  </button>
+  <div class="tiles">
+    <button class="card tile-sm" class:ok={lessonRead} onclick={() => go('learn')}>
+      <span class="t-icon">📖</span>
+      <span class="t-label">Les</span>
+      <span class="t-val">{lessonRead ? 'Gelezen ✓' : verse ? verseRef(verse) : 'Open'}</span>
+    </button>
+    <button class="card tile-sm" class:ok={!!words && words.german >= WORDS_MIN} onclick={() => go('words')}>
+      <span class="t-icon">🇩🇪</span>
+      <span class="t-label">Duits</span>
+      <span class="t-val num">{words ? `${Math.min(words.german, WORDS_MIN)}/${WORDS_MIN}` : wordsLoaded ? '0/' + WORDS_MIN : '…'}</span>
+    </button>
+    <button class="card tile-sm" class:ok={trained} onclick={() => go(store.active ? 'session' : 'training')}>
+      <span class="t-icon">🏋️</span>
+      <span class="t-label">Training</span>
+      <span class="t-val">{trained ? 'Gedaan ✓' : store.active ? 'Bezig' : day ? (day.kind === 'rest' ? 'Rustdag' : day.name) : '—'}</span>
+    </button>
+  </div>
 </div>
 
 <style>
+  .missed-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+  }
+  .missed-head .eyebrow {
+    flex: 1;
+  }
+  .chev {
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1;
+    transition: transform 0.15s;
+  }
+  .chev.open {
+    transform: rotate(90deg);
+  }
+  .done-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .accent-text {
+    color: var(--accent);
+    margin: 0;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tile-sm {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 12px;
+    text-align: left;
+    min-width: 0;
+  }
+  .tile-sm.ok {
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .t-icon {
+    font-size: 20px;
+  }
+  .t-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .t-val {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .tile-sm.ok .t-val {
+    color: var(--accent);
+  }
   .wfocus {
     display: flex;
     flex-direction: column;
@@ -485,13 +559,5 @@
   }
   .t-name {
     font-weight: 600;
-  }
-  .tile {
-    text-align: left;
-    width: 100%;
-  }
-  .big {
-    font-size: 20px;
-    font-weight: 700;
   }
 </style>

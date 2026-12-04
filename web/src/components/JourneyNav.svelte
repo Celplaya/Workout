@@ -5,6 +5,7 @@
   const items = [
     { path: 'journey', label: 'Doelen' },
     { path: 'journal', label: 'Dagboek' },
+    { path: 'ideas', label: 'Ideeën' },
     { path: 'goals-manage', label: 'Beheren' },
   ];
 </script>

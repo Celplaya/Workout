@@ -127,13 +127,23 @@
       <p class="arabic basmala" dir="rtl" lang="ar">{surah.basmala_text}</p>
     {/if}
 
-    {#each page as v, i (pos.ayah + i)}
-      <div class="verse">
-        <p class="arabic" dir="rtl" lang="ar">{v.ar} <span class="ayah">﴿{pos.ayah + i}﴾</span></p>
-        {#if showNl}<p class="tr-text" lang="nl"><sup>{pos.ayah + i}</sup>{v.nl}</p>{/if}
-        {#if showTr}<p class="tr-text" lang="tr" class:second={showNl}><sup>{pos.ayah + i}</sup>{v.tr}</p>{/if}
+    <!-- Eerst de hele tekst in het Arabisch, daarna de betekenis eronder (niet per vers door elkaar). -->
+    <p class="arabic block" dir="rtl" lang="ar">
+      {#each page as v, i (pos.ayah + i)}{v.ar} <span class="ayah">﴿{pos.ayah + i}﴾</span> {/each}
+    </p>
+
+    {#if showNl}
+      <div class="meaning">
+        <span class="eyebrow">Betekenis</span>
+        {#each page as v, i (pos.ayah + i)}<p class="tr-text" lang="nl"><sup>{pos.ayah + i}</sup>{v.nl}</p>{/each}
       </div>
-    {/each}
+    {/if}
+    {#if showTr}
+      <div class="meaning">
+        <span class="eyebrow">Meali</span>
+        {#each page as v, i (pos.ayah + i)}<p class="tr-text" lang="tr"><sup>{pos.ayah + i}</sup>{v.tr}</p>{/each}
+      </div>
+    {/if}
 
     <span class="source">
       AR: {index.sources.ar}{showNl ? ' · NL: ' + index.sources.nl : ''}{showTr ? ' · TR: ' + index.sources.tr : ''}
@@ -162,38 +172,42 @@
     font-size: 20px;
     font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif;
   }
-  .verse {
+  .meaning {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 12px;
+    gap: 10px;
+    padding-top: 14px;
     border-top: 1px solid var(--line);
   }
   .arabic {
     margin: 0;
-    font-size: 26px;
-    line-height: 1.9;
+    font-size: 32px;
+    line-height: 2.1;
     font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif;
+  }
+  .arabic.block {
+    text-align: justify;
+    text-align-last: right;
+    padding: 4px 0 8px;
   }
   .basmala {
     text-align: center;
     color: var(--muted);
-    font-size: 22px;
+    font-size: 26px;
   }
   .ayah {
-    font-size: 18px;
-    color: var(--muted);
+    font-size: 22px;
+    color: var(--accent);
+    white-space: nowrap;
   }
   .tr-text {
     margin: 0;
-    font-size: 17px;
-    line-height: 1.5;
-  }
-  .second {
-    color: color-mix(in srgb, var(--text) 85%, var(--muted));
+    font-size: 19px;
+    line-height: 1.6;
   }
   sup {
-    font-size: 11px;
+    font-size: 12px;
+    font-weight: 700;
     color: var(--muted);
     margin-right: 4px;
   }

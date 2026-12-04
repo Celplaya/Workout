@@ -46,6 +46,9 @@
   loadWork();
   const atWork = (i: Item) => !isDoneToday(i, now) && excusedItem(isoDate(now), i.text);
   const dailyNeeded = $derived(daily.filter((i) => !atWork(i)).length);
+  const openDaily = $derived(daily.filter((i) => !isDoneToday(i, now)));
+  const doneDaily = $derived(daily.filter((i) => isDoneToday(i, now)));
+  let showDone = $state(false);
   // Mini-versies (kaart "Kleiner maken?" op Vandaag): tellen ook als gedaan.
   const minis = $derived(((store.journey_state[0]?.data ?? {}) as ShrinkData).mini ?? {});
   const dropMini = (id: string) => updateJourneyData((d) => withoutMini(d, id));
@@ -72,6 +75,26 @@
     await save('items', countedLocally(item, delta));
   }
 </script>
+
+{#snippet dailyRow(item: Item)}
+  {@const done = isDoneToday(item, now)}
+  {@const streak = effectiveStreak(item, now)}
+  <button class="goal" class:done onclick={() => toggle(item)}>
+    <span class="check round" aria-hidden="true">{done ? '✓' : ''}</span>
+    <span class="icon">{catById.get(item.category)?.icon || '⭐'}</span>
+    <span class="text">{item.text}</span>
+    {#if atWork(item)}<span class="pill" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
+    {#if streak > 0}<span class="pill" class:rec={streak >= 3 && streak >= (item.best_streak ?? 0)}>🔥 {streak}{streak >= 3 && streak >= (item.best_streak ?? 0) ? ' · record' : ''}</span>{/if}
+    {#if (item.best_streak ?? 0) > streak && (item.best_streak ?? 0) >= 3}<span class="pill" title="Langste reeks ooit">🏅 {item.best_streak}</span>{/if}
+    <span class="pill xp">{item.xp_value} XP</span>
+  </button>
+  {#if minis[item.id]}
+    <div class="mini-row small muted">
+      <span>🧩 mini: {minis[item.id].text} telt ook</span>
+      <button class="mini-x" onclick={() => dropMini(item.id)}>weghalen</button>
+    </div>
+  {/if}
+{/snippet}
 
 <div class="page">
   <JourneyNav />
@@ -103,27 +126,21 @@
       <span class="eyebrow">Vandaag</span>
       <span class="small muted num">{dailyDone} / {dailyNeeded}</span>
     </div>
-    {#each daily as item (item.id)}
-      {@const done = isDoneToday(item, now)}
-      {@const streak = effectiveStreak(item, now)}
-      <button class="goal" class:done onclick={() => toggle(item)}>
-        <span class="check round" aria-hidden="true">{done ? '✓' : ''}</span>
-        <span class="icon">{catById.get(item.category)?.icon || '⭐'}</span>
-        <span class="text">{item.text}</span>
-        {#if atWork(item)}<span class="pill" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
-        {#if streak > 0}<span class="pill" class:rec={streak >= 3 && streak >= (item.best_streak ?? 0)}>🔥 {streak}{streak >= 3 && streak >= (item.best_streak ?? 0) ? ' · record' : ''}</span>{/if}
-        {#if (item.best_streak ?? 0) > streak && (item.best_streak ?? 0) >= 3}<span class="pill" title="Langste reeks ooit">🏅 {item.best_streak}</span>{/if}
-        <span class="pill xp">{item.xp_value} XP</span>
-      </button>
-      {#if minis[item.id]}
-        <div class="mini-row small muted">
-          <span>🧩 mini: {minis[item.id].text} telt ook</span>
-          <button class="mini-x" onclick={() => dropMini(item.id)}>weghalen</button>
-        </div>
-      {/if}
+    {#each openDaily as item (item.id)}
+      {@render dailyRow(item)}
     {:else}
-      <p class="small muted">Nog geen dagelijkse doelen. Voeg ze toe onder Beheren.</p>
+      {#if daily.length}<p class="small accent-text">Alles van vandaag gedaan 🎉</p>{:else}<p class="small muted">Nog geen dagelijkse doelen. Voeg ze toe onder Beheren of kies er een bij Ideeën.</p>{/if}
     {/each}
+    {#if doneDaily.length}
+      <button class="done-toggle small muted" onclick={() => (showDone = !showDone)} aria-expanded={showDone}>
+        ✓ Gedaan ({doneDaily.length}) <span class="chev" class:open={showDone} aria-hidden="true">›</span>
+      </button>
+      {#if showDone}
+        {#each doneDaily as item (item.id)}
+          {@render dailyRow(item)}
+        {/each}
+      {/if}
+    {/if}
   </section>
 
   <ExperimentCard today={isoDate(now)} starter />
@@ -201,6 +218,23 @@
 </div>
 
 <style>
+  .done-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .chev {
+    font-size: 18px;
+    transition: transform 0.15s;
+  }
+  .chev.open {
+    transform: rotate(90deg);
+  }
+  .accent-text {
+    color: var(--accent);
+    margin: 0;
+  }
   .pill.rec {
     color: var(--accent);
     font-weight: 700;
