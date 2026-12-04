@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isRestPlan } from '../lib/restday';
   import TrainingNav from '../components/TrainingNav.svelte';
   import InfoButton from '../components/InfoButton.svelte';
   import Gear from '../components/Gear.svelte';
@@ -23,7 +24,7 @@
     for (let i = 1; i <= 7; i++) {
       const d = addDays(now, i);
       const dd = store.dayByWeekday.get(weekdayOf(d));
-      if (dd && dd.kind !== 'rest') return { day: dd, inDays: i, date: d };
+      if (dd && !isRestPlan(dd)) return { day: dd, inDays: i, date: d };
     }
     return null;
   });

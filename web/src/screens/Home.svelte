@@ -11,7 +11,8 @@
   import { excusedItem, loadWork } from '../lib/work.svelte';
   import { focusThisWeek, reviewWeek, type WeekReviewData } from '../lib/week-review';
   import { addRestDays, focusFrom, recentPenalties, removeRestDay, restDays, weekScore, pctOf, yesterdayStr, type Penalty, type RestDay, LANGUAGE_GOAL, saveDailyFocus, tickGoalByName, wordsToday, WORDS_MIN, type Focus, type WordsToday } from '../lib/hub';
-  import { lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
+  import { getGoal, lessonFor, loadLearn, verseRef, type Verse } from '../lib/learn';
+  import { isRestPlan, TRAINING_GOAL } from '../lib/restday';
   import { go } from '../lib/router.svelte';
   import { clock } from '../lib/timers.svelte';
 
@@ -30,6 +31,7 @@
       streak: effectiveStreak(i, now),
       best: i.best_streak ?? 0,
       atWork: excusedItem(date, i.text) && !isDoneToday(i, now),
+      restDay: i.text === TRAINING_GOAL && isRestPlan(store.dayByWeekday.get(weekdayOf(now))) && !isDoneToday(i, now),
       mini: (store.journey_state[0]?.data?.mini as Record<string, { text: string }> | undefined)?.[i.id]?.text ?? '',
     })),
   );
@@ -160,18 +162,28 @@
   // ---- training ----
   const day = $derived(store.dayByWeekday.get(weekdayOf(now)));
   const trained = $derived(store.finished.some((s) => s.date === date));
-  const trainingOpen = $derived(!!day && day.kind !== 'rest' && !trained);
+  const restPlan = $derived(isRestPlan(day));
+  const trainingOpen = $derived(!!day && !restPlan && !trained);
 
   // ---- totaal ----
+  // Les, Duits en training tellen maar één keer: niet apart als er al een doel met die naam is.
+  const hasGoal = (name: string) => goals.some((g) => g.text === name);
+  const countLesson = $derived(!hasGoal(getGoal()));
+  const countWords = $derived(!!words && !hasGoal('Duits oefenen'));
+  const countTraining = $derived(!!day && !restPlan && !hasGoal(TRAINING_GOAL));
   const total = $derived(
-    goals.filter((g) => !g.atWork).length + 1 + (focus ? 1 : 0) + (words ? 1 : 0) + (day && day.kind !== 'rest' ? 1 : 0),
+    goals.filter((g) => !g.atWork && !g.restDay).length +
+      (countLesson ? 1 : 0) +
+      (focus ? 1 : 0) +
+      (countWords ? 1 : 0) +
+      (countTraining ? 1 : 0),
   );
   const done = $derived(
     goalsDone +
-      (lessonRead ? 1 : 0) +
+      (countLesson && lessonRead ? 1 : 0) +
       (focus?.today ? 1 : 0) +
-      (words && words.german >= WORDS_MIN ? 1 : 0) +
-      (day && day.kind !== 'rest' && trained ? 1 : 0),
+      (countWords && words!.german >= WORDS_MIN ? 1 : 0) +
+      (countTraining && trained ? 1 : 0),
   );
 </script>
 
@@ -180,6 +192,7 @@
     <span class="check" aria-hidden="true">{g.doneToday ? '✓' : ''}</span>
     <span class="text">{g.text}{#if g.mini && !g.doneToday}<span class="mini">mini: {g.mini} telt ook</span>{/if}</span>
     {#if g.atWork}<span class="small muted" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
+    {#if g.restDay}<span class="small muted" title="Rustdag in je schema — telt vandaag niet mee">🌙 rustdag</span>{/if}
     {#if g.streak > 1}<span class="small num" class:muted={!(g.streak >= 3 && g.streak >= g.best)} class:rec={g.streak >= 3 && g.streak >= g.best}>🔥 {g.streak}{g.streak >= 3 && g.streak >= g.best ? ' record' : ''}</span>{/if}
   </button>
 {/snippet}
@@ -343,7 +356,7 @@
     <button class="card tile-sm" class:ok={trained} onclick={() => go(store.active ? 'session' : 'training')}>
       <span class="t-icon">🏋️</span>
       <span class="t-label">Training</span>
-      <span class="t-val">{trained ? 'Gedaan ✓' : store.active ? 'Bezig' : day ? (day.kind === 'rest' ? 'Rustdag' : day.name) : '—'}</span>
+      <span class="t-val">{trained ? 'Gedaan ✓' : store.active ? 'Bezig' : day ? (restPlan ? 'Rustdag' : day.name) : '—'}</span>
     </button>
   </div>
 </div>

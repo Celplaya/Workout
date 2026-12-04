@@ -2,7 +2,7 @@
   import Character from '../components/Character.svelte';
   import ExperimentCard from '../components/ExperimentCard.svelte';
   import JourneyNav from '../components/JourneyNav.svelte';
-  import { isoDate } from '../lib/dates';
+  import { isoDate, weekdayOf } from '../lib/dates';
   import { save, store } from '../lib/data.svelte';
   import {
     STAGE_LABELS,
@@ -22,6 +22,7 @@
   import { clock } from '../lib/timers.svelte';
   import type { Item } from '../lib/types';
   import { excusedItem, loadWork } from '../lib/work.svelte';
+  import { isRestPlan, TRAINING_GOAL } from '../lib/restday';
 
   // Journey → Doelen, nu native: werkt offline, de server rekent XP en reeksen.
 
@@ -45,7 +46,9 @@
   // Gebeden die helemaal in je dienst vallen tellen vandaag niet mee.
   loadWork();
   const atWork = (i: Item) => !isDoneToday(i, now) && excusedItem(isoDate(now), i.text);
-  const dailyNeeded = $derived(daily.filter((i) => !atWork(i)).length);
+  // "Training" op een rustdag uit je schema telt niet mee.
+  const restToday = (i: Item) => i.text === TRAINING_GOAL && !isDoneToday(i, now) && isRestPlan(store.dayByWeekday.get(weekdayOf(now)));
+  const dailyNeeded = $derived(daily.filter((i) => !atWork(i) && !restToday(i)).length);
   const openDaily = $derived(daily.filter((i) => !isDoneToday(i, now)));
   const doneDaily = $derived(daily.filter((i) => isDoneToday(i, now)));
   let showDone = $state(false);
@@ -84,6 +87,7 @@
     <span class="icon">{catById.get(item.category)?.icon || '⭐'}</span>
     <span class="text">{item.text}</span>
     {#if atWork(item)}<span class="pill" title="Valt in je dienst — telt vandaag niet mee">💼 werk</span>{/if}
+    {#if restToday(item)}<span class="pill" title="Rustdag in je schema — telt vandaag niet mee">🌙 rust</span>{/if}
     {#if streak > 0}<span class="pill" class:rec={streak >= 3 && streak >= (item.best_streak ?? 0)}>🔥 {streak}{streak >= 3 && streak >= (item.best_streak ?? 0) ? ' · record' : ''}</span>{/if}
     {#if (item.best_streak ?? 0) > streak && (item.best_streak ?? 0) >= 3}<span class="pill" title="Langste reeks ooit">🏅 {item.best_streak}</span>{/if}
     <span class="pill xp">{item.xp_value} XP</span>

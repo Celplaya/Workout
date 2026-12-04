@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isRestPlan } from '../lib/restday';
   import TrainingNav from '../components/TrainingNav.svelte';
   import { addDays, isoDate, parseDate, shortDate, weekStart, WEEKDAYS_SHORT } from '../lib/dates';
   import { store } from '../lib/data.svelte';
@@ -32,7 +33,7 @@
   const total = $derived(weekVolume(monday));
   const prevTotal = $derived(weekVolume(addDays(monday, -7)));
   const doneCount = $derived(week.filter((d) => d.sessions.length).length);
-  const plannedCount = $derived(week.filter((d) => d.planned && d.planned.kind !== 'rest').length);
+  const plannedCount = $derived(week.filter((d) => d.planned && !isRestPlan(d.planned)).length);
   const t = $derived(prevTotal ? trend(total, prevTotal) : null);
 
   const recent = $derived(store.finished.slice(0, 15));
@@ -75,11 +76,11 @@
           class="day"
           class:done={d.sessions.length}
           class:today={d.today}
-          class:rest={d.planned?.kind === 'rest'}
+          class:rest={isRestPlan(d.planned)}
           href={d.sessions.length ? '#/summary/' + d.sessions[0].id : undefined}
         >
           <span class="small">{d.label}</span>
-          <span class="mark">{d.sessions.length ? '✓' : d.planned?.kind === 'rest' ? '–' : ''}</span>
+          <span class="mark">{d.sessions.length ? '✓' : isRestPlan(d.planned) ? '–' : ''}</span>
         </a>
       {/each}
     </div>

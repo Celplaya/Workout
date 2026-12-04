@@ -25,8 +25,9 @@ function offDays(app, userId) {
   } catch (_) {}
   const restWeekdays = new Set();
   try {
-    for (const d of app.findRecordsByFilter("days", "user = {:u} && kind = 'rest'", "", 20, 0, { u: userId })) {
-      restWeekdays.add(d.getInt("weekday"));
+    // Rustdag: soort "rest", of een naam die met "Rust" begint ("Rust · mobility optioneel").
+    for (const d of app.findRecordsByFilter("days", "user = {:u}", "", 20, 0, { u: userId })) {
+      if (d.getString("kind") === "rest" || /^\s*rust\b/i.test(d.getString("name"))) restWeekdays.add(d.getInt("weekday"));
     }
   } catch (_) {}
   let shifts = [];
